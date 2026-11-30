@@ -1,16 +1,378 @@
-#ReadQuestUX - A reader-focused library, reading tracker, and Reader Passport for KOReader.
+<p align="center">
+  <a href="README.md"><strong>🇬🇧 ENGLISH</strong></a>
+  &nbsp; | &nbsp;
+  <a href="README.vi.md">🇻🇳 TIẾNG VIỆT</a>
+</p>
 
+# ReadQuest UX — Library, Reading Tracker, and Reader Passport for KOReader
 
-ReadQuest 3.5.66 is a major redesign of the classic ReadQuest experience. It moves away from the original RPG-style loop and puts the reader's real library and reading history at the center: browse books, track reading sessions, organize a TBR queue, make reading plans, follow weekly reading challenges, and review long-term progress.
+ReadQuest 3.5.xx is a major redesign of the classic ReadQuest experience. It moves away from the original RPG-style loop and puts your real library and reading history at the center: browse and organize books, track reading sessions, build a To Be Read (TBR) queue, create reading plans, take part in weekly reading challenges, and review long-term progress. Used in conjunction with ZenOS, SimpleUI, and BookShelf
 
-> **Current release:** 3.5.66  
+<p align="center">
+  <img width="1200" height="896" alt="ReadQuest UX" src="https://github.com/user-attachments/assets/7e63a154-6b7c-43a7-a5bb-5c3f45202525" />
+</p>
+
+[![Support via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/sinhsoi)
+[![Latest Release](https://img.shields.io/github/v/release/mrHizen/readquest.koplugin?display_name=tag)](https://github.com/mrHizen/readquest.koplugin/releases)
+
 > **Platform:** KOReader  
 > **Interface:** ReadQuest UX, with configurable KOReader integration  
 > **License:** GNU GPL v3.0 — see [`LICENSE`](LICENSE)
 
+**Repository:** https://github.com/mrHizen/readquest.koplugin
 
-[![Support via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/sinhsoi)
-[![Latest Release](https://img.shields.io/github/v/release/mrHizen/readquest.koplugin?display_name=tag)](https://github.com/mrHizen/readquest.koplugin/releases)
+---
+
+## Contents
+
+- [ReadQuest 3.5.xx overview](#highlights)
+- [Screenshot guide — v3.5.66](#screenshots-and-user-guide--v3566)
+- [Getting started](#getting-started)
+- [Book Collection](#book-collection--library-management)
+- [Reading and notifications](#reading-and-notifications)
+- [Reader profile and progress](#reader--profile-and-progress)
+- [Goals and challenges](#goals-and-challenges)
+- [Settings and backups](#settings-and-backups)
+- [Features](#features)
+- [Installation](#installation)
+- [Updating from an earlier version](#updating-from-an-earlier-version)
+- [Data storage and privacy](#data-storage-and-privacy)
+- [Troubleshooting](#troubleshooting)
+- [Archived v3.4.0 RPG documentation](#archived-edition-readquest-v340--rpg-game-rank)
+
+---
+
+## Screenshots and user guide — v3.5.66
+
+ReadQuest adds a library-management and reading-tracking workspace directly to KOReader. Alongside browsing, organizing, and building a reading list, the plugin provides a reader profile, book-based ranks, achievements, an activity calendar, reading reports, goals, and weekly challenges.
+
+> **Screenshot guide:** the interface images below were captured with ReadQuest **v3.5.66** on KOReader. Layouts and menu labels may change in later versions.
+
+## Getting started
+
+1. Install the plugin in `koreader/plugins/`, then restart KOReader.
+2. Open **Tools → ReadQuest**. Depending on your KOReader layout, this entry may be in the Tools menu of the file browser or reader.
+3. ReadQuest opens in **Book Collection**. Use the bottom navigation bar to select **Reader** and review your reading progress, or **Settings** to configure the plugin.
+4. Select a book to open it, review its details, mark it as Like/TBR/Again, or add it to a Collection.
+
+## Book Collection — Library management
+
+Book Collection is where you browse and organize the books available in your library. You can search, sort, switch between Grid and List layouts, and filter by reading status, author, series, tags/genres, and collections.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/546d1985-b95e-4263-ab09-4d9f25e1a5a2" alt="Book Collection with sidebar and book-cover grid" width="340" /></p>
+  <p><strong>01 — Book Collection: Main library</strong></p>
+  <p>The main library browsing screen. Quick filters at the top include <strong>All, Like, TBR, Again, and Series</strong>. The toolbar provides search, sorting, and view controls. The left sidebar groups books by genre/tag, author, series, reading status, and collection. When you select a book, the <strong>Selected book</strong> panel shows its cover, author, reading percentage, page count, reading time, and the Open, Like, TBR, Edit, and Hide actions.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/b7149a3e-85bb-4821-8641-43086ff467ab" alt="Expanded Book Collection grid view" width="340" /></p>
+  <p><strong>02 — Expanded Grid view</strong></p>
+  <p>Collapse the sidebar to give book covers more space. More covers fit on each row, and the percentage label on each cover provides a quick view of reading progress. Use the view switch on the toolbar to display the library as a grid.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/108a960d-e844-49f4-8556-2195ba8596b3" alt="Book Collection list view" width="340" /></p>
+  <p><strong>03 — List view: Progress by row</strong></p>
+  <p>Switch to List view to prioritize book titles, authors, and progress bars instead of large covers. Each row has an <strong>Open</strong> button, with the reading percentage shown beside the progress bar, making it easier to review many books at once.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/a2c55b92-c040-4ce6-b0c4-580a0f0c61d0" alt="Book Collection with sidebar and list view" width="340" /></p>
+  <p><strong>04 — List view with sidebar filters</strong></p>
+  <p>Combine the compact list with the category sidebar. Select a book row to display its details in the lower-left panel. From there, you can open the book, mark it Like/TBR, edit it, or hide it.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/546a281a-d7a4-4254-a6c4-c716469838fd" alt="Again tab showing books marked for rereading" width="340" /></p>
+  <p><strong>05 — Quick filter: Again (reread)</strong></p>
+  <p>The <strong>Again</strong> tab groups books marked for rereading. The screenshot shows books at 100% progress. Select a book to review its statistics, then use <strong>Open</strong> when you want to read it again.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/a24ba21b-4d3d-47a2-9384-f34f6cdf106e" alt="Reading Status filter popup" width="340" /></p>
+  <p><strong>06 — Reading Status filter</strong></p>
+  <p>The status popup filters the library by <strong>All statuses, Currently Reading, Planned, Finished, Unread, To Be Read, Reading Again</strong>, or <strong>Hidden</strong>. Select a status to narrow the library by reading state instead of searching manually.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/37042c33-97ff-4277-b2fa-9792f067648d" alt="Tags and genres popup with pin limit of four" width="340" /></p>
+  <p><strong>07 — Tags & genres: Pin up to four items</strong></p>
+  <p>The tags/genres list is paginated. Use the bookmark icon beside an item to pin or unpin it. The popup indicates that you can pin up to <strong>four</strong> frequently used tags for quick access.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/eb371e45-85ab-427c-812f-4c67aeef06e1" alt="Empty collection screen" width="340" /></p>
+  <p><strong>08 — My Collections: Empty collection page</strong></p>
+  <p><strong>My Collections</strong> displays collections created by the user. The screenshot shows an empty collection. ReadQuest displays an empty-state message and a <strong>+ Add books</strong> button so you can start adding books.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/17aeeea5-937d-4adc-97c5-59c4119cda4d" alt="Add books to collection popup" width="340" /></p>
+  <p><strong>09 — Add multiple books to a Collection</strong></p>
+  <p>This screen lets you choose books for a specific collection. Tap rows or checkboxes to select or deselect multiple books. Pagination is available, and <strong>Done (n)</strong> shows how many books are selected before you confirm.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/cc3eed33-c31a-4995-b352-a183dea75608" alt="Book Details page" width="340" /></p>
+  <p><strong>10 — Book Details: Book information</strong></p>
+  <p>The details page shows the cover, title/author, total pages, reading percentage, reading time, start date, completion date, last-read date, file size, and description. Actions at the bottom include <strong>Open / Resume, Like, TBR, Read again, Collections, Hide</strong>, and <strong>Delete file</strong>. Note the difference between <strong>Hide</strong> and <strong>Delete file</strong>: deleting the file can remove the book from your device storage.</p>
+  
+</td>
+</tr>
+</table>
+
+
+### Common tasks
+
+- **Find a book:** enter its title in `Search books...`; use the sort button to change the order.
+- **Change the layout:** select Grid to browse covers, or List to see titles, authors, and progress bars.
+- **Filter by status:** open `Reading Status` and choose the state you want to view.
+- **Pin tags/genres:** open `Tags & genres` and tap the bookmark icon beside the items you want to pin. Up to four items can be pinned.
+- **Create a Collection:** open `My Collections`, create or select a collection, tap `Add books`, select books, then tap `Done`.
+- **Review book information:** select a book and open `Book Details`. `Hide` and `Delete file` are different actions. Use `Delete file` only when you really intend to remove the book file from the device.
+
+## Reading and notifications
+
+When you open a book in KOReader, ReadQuest can display an in-reader control panel, record reading activity, show page-turn notifications, and provide a session summary. Achievement popups can be captured using the Screenshot button.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/ed57817d-c8eb-4694-b59d-52949590a9ba" alt="ReadQuest drawer in the reader" width="340" /></p>
+  <p><strong>11 — ReadQuest Reader Drawer</strong></p>
+  <p>This control panel appears while you are reading. The top section shows the cover, title, author, current page/total pages, and reading progress bar. <strong>Jump to page</strong> lets you move to a chosen location. The icon row provides reader shortcuts, while Quick Controls and the brightness slider appear below.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/8877b7da-993a-40d7-8538-983d83391963" alt="Device Quick Controls panel" width="340" /></p>
+  <p><strong>12 — KOReader/device Quick Controls</strong></p>
+  <p>This is the device/KOReader Quick Controls panel, not a dedicated ReadQuest screen. It shows system shortcuts such as Wi-Fi, frontlight, night mode, screen rotation, LocalSend, sleep, and the brightness slider. It is shown in the Reader Drawer context from the previous screenshot.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/948cd79d-ec1f-4bca-8883-b32d0dcd9023" alt="Session Summary popup" width="340" /></p>
+  <p><strong>13 — Session Summary: Reading session recap</strong></p>
+  <p>At the end of a reading session, this popup summarizes the book title, reading time, pages read, credited pages, and progress toward the next milestone. Use <strong>Screenshot</strong> to capture the recap card, then tap again to close the popup.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/4859bb28-e4ab-47d4-98f3-685f7ff02503" alt="Daily reading goal completed popup" width="340" /></p>
+  <p><strong>14 — Daily reading goal completed</strong></p>
+  <p>When you reach your daily reading goal, ReadQuest displays a congratulatory message with the page goal and credited reading time. Use <strong>Screenshot</strong> to save the achievement, or tap the screen to continue.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/e6481e96-613f-4180-8ed4-b6d721cd9450" alt="Reader milestone unlocked popup" width="340" /></p>
+  <p><strong>15 — Reader Milestone unlocked notification</strong></p>
+  <p>This popup announces a newly unlocked reading milestone. The milestone name follows the selected interface language (the localized title means “First ten pages”). The popup also states how many milestones were unlocked and provides a button to capture the achievement.</p>
+  
+</td>
+<td width="50%"></td>
+</tr>
+</table>
+
+
+## Reader — Profile and progress
+
+The **Reader** area focuses on your long-term reading journey. From the Reader page, you can access your profile, achievements, rank progression, reading reports, calendar, weekly goal, and reading plans.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/d256aec3-26bb-4698-8d89-08050a83ce78" alt="Reader Profile modal" width="340" /></p>
+  <p><strong>16 — Reader Profile</strong></p>
+  <p>The profile summarizes your current rank, progress toward the next milestone, ranks completed, books finished, and total reading hours. <strong>My Top 5 Read Books</strong> highlights notable books, while <strong>Quick Stats</strong> summarizes pages, active days, longest reading streak, achievements, authors, and tags. Use <strong>Share Reader Profile</strong> to share your profile.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/94589412-857d-447a-8dba-1b263e416eda" alt="Reader menu dashboard" width="340" /></p>
+  <p><strong>17 — Reader: Navigation and progress dashboard</strong></p>
+  <p>This is the main navigation page for the Reader area. The top section shows your Rank and progress toward the next milestone, followed by today’s reading goal, completed books, credited pages, and best reading streak. The sections below open <strong>Achievements & timeline, Milestone path, Reading summary, Reading calendar, Weekly reading goal, Reading plan</strong>, and <strong>Advanced</strong>.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/e7acb688-fb2e-4981-bab9-7ad21f29517a" alt="Reading achievements overview" width="340" /></p>
+  <p><strong>18 — Achievements: Overview</strong></p>
+  <p>The <strong>Overview</strong> tab brings together your reader rank, completed books, tracked pages, authors, and tags. <strong>Reading Highlights</strong> shows records such as most pages read in one day, longest streak, total reading time, longest book, and most prominent tag. The actions at the bottom are <strong>Share achievement card</strong> and <strong>Sync KOReader history</strong>. The top tab bar also contains <strong>Achievements</strong> and <strong>Timeline</strong>; this screenshot shows Overview.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/93699268-c6b7-43cd-a7ad-2bf3ac24377a" alt="Reading achievement book milestones" width="340" /></p>
+  <p><strong>19 — Achievements: Book-count milestones</strong></p>
+  <p>The <strong>Achievements</strong> tab lists completed-book milestones (for example, 1, 5, 10, 25, 50, 100, 250, and 500 books). Progress bars and counters show your current progress; check marks indicate milestones you have reached. The list is paginated and shows the total number of unlocked achievements.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/021db863-3d3a-476a-97e2-edddd6893cfc" alt="Reading streak achievement milestones" width="340" /></p>
+  <p><strong>20 — Achievements: Reading streak milestones</strong></p>
+  <p>This achievement page focuses on <strong>Reading streak</strong> milestones: 7, 14, 30, 60, 100, 180, 365, and 500 consecutive days. The progress bar and current streak count help you track your long-term reading habit.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/4aeadbb9-8710-49a4-93b8-c72761e4e502" alt="Reader milestone path" width="340" /></p>
+  <p><strong>21 — Reader Milestone Path: Rank progression</strong></p>
+  <p>The path shows your total completed books, current rank, and next milestone. Each upcoming rank is tied to a required number of completed books. The progress bar shows how many more books you need to reach the next title. The list spans multiple pages so you can explore the full progression path.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/61316e51-7ac6-42e5-a7b6-ba25af86ba25" alt="Monthly reading summary" width="340" /></p>
+  <p><strong>22 — Reading Summary: Monthly statistics</strong></p>
+  <p>Select the <strong>Month</strong> tab to review pages read, reading time, active days, and books completed during the month. The list below is broken down by book and includes recorded dates, pages, duration, and reading time window. It includes pagination, an achievement-card export button, and a shortcut to Reading Calendar. The tab bar also has a <strong>Week</strong> view, but the supplied screenshots do not show that tab’s content.</p>
+  
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/f82f1865-5d40-4964-b6b4-aec918431dbf" alt="Yearly reading summary" width="340" /></p>
+  <p><strong>23 — Reading Summary: Yearly statistics</strong></p>
+  <p>The <strong>Year</strong> tab summarizes the entire year: total pages, reading time, active days, and completed books. The yearly book list is presented similarly to the monthly report. Use the arrow buttons to change the reporting period and paginate through the list.</p>
+  
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/1ab146e0-beae-4390-933d-58678035e972" alt="Reading Calendar heatmap" width="340" /></p>
+  <p><strong>24 — Reading Calendar: Reading activity calendar</strong></p>
+  <p>The heatmap calendar uses different shades to represent low, medium, and high reading activity, as well as days when the goal was completed. Select a day to see pages read, reading time, goal status, and the books read that day.</p>
+  
+</td>
+<td width="50%" valign="top">
+    <p align="center"><img src="https://github.com/user-attachments/assets/77721ccd-9e45-45e4-ab07-669e7e1f4d85" alt="Reading Plans and TBR list" width="340"/></p>
+  <p><strong>25 — Reading Plans: Plans and TBR list</strong></p>
+  <p>This screen has two tabs: <strong>Plans</strong> and <strong>To Be Read (TBR)</strong>. The three counters at the top show active plans, overdue plans, and books remaining on your reading list. You can add the currently open book to TBR or choose a book already tracked by ReadQuest to create a reading plan.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/bb38b2b8-c0e4-4b57-b138-f09a8148412b" alt="Weekly reading goal" width="340" /></p>
+  <p><strong>26 — Weekly Reading Goal</strong></p>
+  <p>This screen tracks total pages against your weekly target, active reading days, completed books, and credited reading time. The weekly target is calculated from your daily page goal. This is a <strong>personal progress tracker</strong>, not the Weekly Challenge and not a reward-bearing quest.</p>
+  
+</td>
+<td width="50%"></td>
+</tr>
+</table>
+
+
+## Goals and challenges
+
+ReadQuest has two weekly features with different purposes:
+
+- **Weekly reading goal** tracks a weekly target calculated from your daily page goal. It is a personal tracking tool, not a reward-bearing challenge.
+- **Weekly Challenge** is a separate challenge. Its popup presents a set of weekly requirements and lets you choose **Accept** or **Skip**. In the screenshot, the requirements are 150 credited pages, reading on 5 different days, at least 3 books, and meeting the daily goal on at least 2 days. The popup also clarifies that Reader mode tracks reading progress only; it does not include EXP, Bosses, or RPG items.
+
+### Using Weekly Challenge with KOReader or another UI plugin
+
+ReadQuest can display Weekly Challenge invitations over different interfaces. To keep using another plugin’s interface instead of the custom ReadQuest UX, open **Reader → Advanced** and turn off the **ReadQuest UX** switch. This disables the ReadQuest UX interface and leaves ReadQuest in a mode that **keeps only the Weekly Challenge feature**. Challenge popups continue to work, so you can use **BookShelf, ZenOS, SimpleUI**, or another interface/plugin as your main UI.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/43344d31-c42b-408e-af89-855dd07a7c74" alt="Weekly challenge popup in ReadQuest library" width="340" /></p>
+  <p><strong>27 — Weekly Challenge: Invitation in Book Collection</strong></p>
+  <p>This popup introduces the new weekly challenge, shows its active period, and lists four requirements in the screenshot: read 150 credited pages, read on 5 different days, read at least 3 books, and meet the daily page goal on at least 2 days. Select <strong>Accept challenge</strong> to join or <strong>Skip this week</strong> to skip it.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/83886d2d-61fe-4fe2-a433-5acb864d00e6" alt="Weekly challenge popup over KOReader file browser" width="340" /></p>
+  <p><strong>28 — Weekly Challenge in the KOReader file browser</strong></p>
+  <p>The same weekly challenge popup appears while you are using KOReader’s default file browser. You can accept or skip the challenge here without returning to Book Collection.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/a5ad59e3-34f1-476d-a6e8-980e4e7898ad" alt="Weekly Challenge displayed with BookShelf plugin" width="340" /></p>
+  <p><strong>29 — Weekly Challenge on the BookShelf interface</strong></p>
+  <p>This screenshot shows Weekly Challenge while the <strong>BookShelf</strong> interface plugin is in use. When ReadQuest UX is disabled, ReadQuest does not need to replace BookShelf; the challenge popup can still appear over the current interface so you can Accept or Skip.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/ff392064-07f4-437a-882c-4ec9f2a0419d" alt="Weekly Challenge displayed with ZenOS" width="340" /></p>
+  <p><strong>30 — Weekly Challenge on the ZenOS interface</strong></p>
+  <p>This example shows integration with <strong>ZenOS</strong>. Weekly Challenge appears on the ZenOS home screen without switching to ReadQuest UX. You can still accept or skip the challenge directly from the popup.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/1b2f56b1-0cc6-4af3-b7a1-6419798fca91" alt="Weekly Challenge displayed in SimpleUI Currently Reading" width="340" /></p>
+  <p><strong>31 — Weekly Challenge in SimpleUI’s Currently Reading section</strong></p>
+  <p>This screenshot shows Weekly Challenge in <strong>SimpleUI’s Currently Reading</strong> area. It is the same challenge with the same requirements; ReadQuest simply displays the invitation on the interface you are already using.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/beab8721-3f85-4f85-8163-5df08a066b3b" alt="Advanced settings with ReadQuest UX disabled" width="340" /></p>
+  <p><strong>32 — Advanced Settings: Disable ReadQuest UX to use another interface</strong></p>
+  <p>Turn off the <strong>ReadQuest UX</strong> switch to disable ReadQuest’s custom interface. ReadQuest then <strong>keeps only the Weekly Challenge feature</strong>. Challenge popups continue to appear over <strong>BookShelf, ZenOS, SimpleUI</strong>, or another interface plugin of your choice. When UX is disabled, the two ReadQuest-specific interface settings, <strong>Quick controls</strong> and <strong>Home & Navigation</strong>, are no longer shown.</p>
+</td>
+</tr>
+</table>
+
+## Settings and backups
+
+Open **Reader → Advanced** or the Settings button to access the configuration page. The options visible in version 3.5.66 include:
+
+- **Language:** choose the interface language.
+- **ReadQuest UX:** enable or disable ReadQuest’s custom interface. When disabled, the ReadQuest UX is turned off and ReadQuest keeps only **Weekly Challenge**, allowing you to use BookShelf, ZenOS, SimpleUI, or another interface plugin. When enabled, the `Quick controls` and `Home & Navigation` settings appear for configuring the ReadQuest interface.
+- **Show reading progress on status bar:** display reading progress in the status bar.
+- **Notify when turning a page:** enable or disable page-turn notifications.
+- **End-of-session summary:** enable or disable the end-of-session summary popup.
+- **Hide book titles and authors:** hide book titles and authors in supported areas.
+- **Notification display duration:** adjust how long notifications remain visible.
+- **Minimum time per page:** set the minimum time required for a page to be credited.
+- **Daily reading goal:** set the target number of pages to read each day.
+- **Backup:** open the backup screen. **Data from KOReader** and **Reset** are separate actions; review them carefully before use.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/3ebf1545-ddf4-4628-952c-ee72868d00d9" alt="Advanced settings with ReadQuest UX enabled" width="340" /></p>
+  <p><strong>33 — Advanced Settings: ReadQuest UX enabled</strong></p>
+  <p>The Advanced Settings page shows the language selector and the <strong>ReadQuest UX</strong> switch. When UX is enabled, two additional settings appear: <strong>Quick controls</strong> and <strong>Home & Navigation</strong>. Other options include status-bar progress, page-turn notifications, end-of-session summary, hiding book titles/authors, notification duration, minimum time per page, and the daily reading goal. Buttons at the bottom include Update, Backup, Data from KOReader, and Reset. The screenshot shows version <strong>3.5.66</strong>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img src="https://github.com/user-attachments/assets/4ec40bf0-38a7-47ab-b77c-9ff51493e743" alt="Backup and Restore screen" width="340" /></p>
+  <p><strong>34 — Backup & Restore: Offline backups</strong></p>
+  <p>Create a local backup of progress, settings, reading calendar, and session history using <strong>Create Backup Now</strong>. The screenshot shows the backup directory as <code>./settings/readquest_backups</code>. You can copy `.rqbackup` files to another computer/device and place them back in the same directory to restore them. ReadQuest retains the 20 most recent backups.</p>
+</td>
+</tr>
+</table>
+
+
+### Backing up and restoring
+
+1. Open **Advanced → Backup**.
+2. Select **Create Backup Now** to create a backup.
+3. Copy the `.rqbackup` file from `./settings/readquest_backups` to a computer or another device for safekeeping.
+4. To restore, place the backup file back in that directory and use the restore function on the Backup & Restore screen.
+
+ReadQuest keeps up to 20 of the newest backups in this directory. Back up your data before updating the plugin, moving to another device, or using Reset.
+
+## Notes
+
+- Statistics depend on the ReadQuest/KOReader history stored on the device. Older versions or data sources may not contain every statistics field.
+- To use only Weekly Challenge with BookShelf, ZenOS, SimpleUI, or another interface plugin, turn off `ReadQuest UX` in Advanced Settings.
+- The Quick Controls screenshot shows the KOReader/device system panel, not a standalone ReadQuest management screen.
+- When reporting a problem, include your KOReader version, ReadQuest version, device model, and relevant logs in [GitHub Issues](https://github.com/mrHizen/readquest.koplugin/issues).
+
+---
+
+**ReadQuest for KOReader** · [GitHub Repository](https://github.com/mrHizen/readquest.koplugin) · Interface version shown in the screenshots: **3.5.66**
 
 ---
 
@@ -29,9 +391,9 @@ ReadQuest 3.5.66 is a major redesign of the classic ReadQuest experience. It mov
 
 The classic v3.4.0 release described ReadQuest as an RPG reading game. Its main loop used EXP, levels, daily-goal bonuses and streak multipliers, book Boss battles, loot drops, inventory/trophies, and RPG achievements.
 
-ReadQuest 3.5.66 takes a different direction:
+ReadQuest 3.5.xx takes a different direction:
 
-| Area | Classic v3.4.0 experience | ReadQuest 3.5.66 |
+| Area | Classic v3.4.0 experience | ReadQuest 3.5.xx |
 |---|---|---|
 | Main focus | RPG progression layered over reading | Real reading history and library management |
 | Home screen | RPG dashboard and game-oriented screens | Book Collection |
@@ -46,7 +408,7 @@ This is a **Reader-only release**. EXP, Boss battles, loot, inventory, and the o
 
 ### Important upgrade note
 
-When upgrading an older Gamer/RPG installation to 3.5.66, ReadQuest migrates compatible reading data and removes legacy Gamer/RPG progression fields from **ReadQuest's own storage**. Reading totals and history, sessions, reading plans, TBR data, and Book Collection metadata are retained where they are compatible with the Reader data model.
+When upgrading an older Gamer/RPG installation to 3.5.xx, ReadQuest migrates compatible reading data and removes legacy Gamer/RPG progression fields from **ReadQuest's own storage**. Reading totals and history, sessions, reading plans, TBR data, and Book Collection metadata are retained where they are compatible with the Reader data model.
 
 **Legacy EXP, Boss, loot, inventory, and RPG achievement progress is not carried forward as Reader Passport progress.** Back up your ReadQuest data before upgrading if you want to keep a copy of the old installation's state.
 
@@ -84,9 +446,9 @@ Reader Passport turns reading activity into a personal reading record rather tha
 - The passport overview brings together completed books, pages, time, active days, and other reading metrics.
 - Export a Reader Passport card as an image when you want to share your reading profile.
 
-The exported profile card is a manual sharing feature. **ReadQuest 3.5.66 does not provide a custom sleep-screen feature or generate profile images when the device sleeps.**
+The exported profile card is a manual sharing feature. **ReadQuest 3.5.xx does not provide a custom sleep-screen feature or generate profile images when the device sleeps.**
 
-In 3.5.66, the abandoned custom sleep-screen integration is not active. If an older ReadQuest version changed KOReader's sleep-screen settings, the upgrade migration attempts to restore the previous KOReader settings without overwriting a different value you have chosen since then.
+In 3.5.xx, the abandoned custom sleep-screen integration is not active. If an older ReadQuest version changed KOReader's sleep-screen settings, the upgrade migration attempts to restore the previous KOReader settings without overwriting a different value you have chosen since then.
 
 ### 3. Reading history and analytics
 
@@ -164,7 +526,7 @@ The updater requires network access when checking or downloading a release. Norm
 
 ## Installation
 
-1. Download the `ReadQuest-3.5.66.zip` release package.
+1. Download the `ReadQuest-3.5.xx.zip` release package.
 2. Extract the archive.
 3. Copy the complete `readquest.koplugin` folder into KOReader's `plugins` directory. The resulting structure should look like this:
 
@@ -226,13 +588,17 @@ ReadQuest is built for [KOReader](https://koreader.rocks/). Thanks to the KORead
 
 ---
 
-**ReadQuest 3.5.66 — a reading companion focused on your library, your reading history, and your next book.**
+**ReadQuest 3.5.xx — a reading companion focused on your library, your reading history, and your next book.**
 
+---
 
+<details>
+<summary><strong>Archived documentation — ReadQuest v3.4.0 (classic RPG edition)</strong></summary>
 
-------------------------------
-V3.4.0 ReadQuest RGP Game Rank
-[Latest Release V3.4.0](https://github.com/mrHizen/readquest.koplugin/releases#release-v3.4.0)
+The following section documents the older RPG-based ReadQuest v3.4.0 release. Its EXP, Boss, loot, inventory, and RPG progression are not part of the active ReadQuest 3.5.xx Reader experience.
+
+## Archived edition: ReadQuest v3.4.0 — RPG Game Rank
+[Archived release v3.4.0](https://github.com/mrHizen/readquest.koplugin/releases#release-v3.4.0)
 <p align="center">
 <img width="1264" height="848" alt="Gemini_Generated_Image_66qko966qko966qk" src="https://github.com/user-attachments/assets/a8e73474-c5a1-44ae-88cd-6ed590041ca3" />
 
@@ -499,3 +865,5 @@ Do not reuse or overwrite an already published version tag. Publish a new versio
 - **Support the project:** [PayPal](https://www.paypal.com/paypalme/sinhsoi)
 
 ReadQuest is a community plugin for KOReader. Please include your KOReader version, device model and relevant error log when reporting a problem.
+
+</details>
