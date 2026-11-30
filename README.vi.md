@@ -1,12 +1,10 @@
 <p align="center">
-  <a href="README.md">🇬🇧 ENGLISH</a>
-  &nbsp; | &nbsp;
-  <a href="README.vi.md"><strong>🇻🇳 TIẾNG VIỆT</strong></a>
+<a href="README.md">🇬🇧 ENGLISH</a> &nbsp;|&nbsp; <a href="README.vi.md"><strong>🇻🇳 TIẾNG VIỆT</strong></a> &nbsp;|&nbsp; <a href="README.zh-CN.md">🇨🇳 简体中文</a> &nbsp;|&nbsp; <a href="README.ko.md">🇰🇷 한국어</a> &nbsp;|&nbsp; <a href="README.ja.md">🇯🇵 日本語</a>
 </p>
 
 # ReadQuest UX — Quản lý thư viện, theo dõi đọc sách và Reader Passport cho KOReader
 
-ReadQuest 3.5.xx là phiên bản thiết kế lại lớn của ReadQuest cổ điển. Plugin chuyển trọng tâm khỏi lối chơi RPG ban đầu để tập trung vào thư viện và lịch sử đọc thực tế: duyệt và tổ chức sách, ghi nhận phiên đọc, tạo danh sách To Be Read (TBR), lập kế hoạch đọc, tham gia thử thách đọc hằng tuần và xem lại tiến trình dài hạn.Sử dụng chung với ZenOS, SimpleUI, BookShelf
+ReadQuest 3.5.xx là phiên bản thiết kế lại lớn của ReadQuest cổ điển. Plugin chuyển trọng tâm khỏi lối chơi RPG ban đầu để tập trung vào thư viện và lịch sử đọc thực tế: duyệt và tổ chức sách, ghi nhận phiên đọc, tạo danh sách To Be Read (TBR), lập kế hoạch đọc, tham gia thử thách đọc hằng tuần và xem lại tiến trình dài hạn.
 
 <p align="center">
   <img width="1200" height="896" alt="ReadQuest UX" src="https://github.com/user-attachments/assets/7e63a154-6b7c-43a7-a5bb-5c3f45202525" />
