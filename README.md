@@ -1,11 +1,238 @@
-# ReadQuest — KOReader Reading RPG Plugin
+#ReadQuestUX - A reader-focused library, reading tracker, and Reader Passport for KOReader.
 
-Turn your reading sessions into a lightweight RPG adventure. ReadQuest tracks valid reading activity, rewards you with EXP, levels and ranks, turns every book into a Boss encounter, and records your reading achievements — all inside **KOReader**, with a compact monochrome interface designed for e-ink devices.
+
+ReadQuest 3.5.66 is a major redesign of the classic ReadQuest experience. It moves away from the original RPG-style loop and puts the reader's real library and reading history at the center: browse books, track reading sessions, organize a TBR queue, make reading plans, follow weekly reading challenges, and review long-term progress.
+
+> **Current release:** 3.5.66  
+> **Platform:** KOReader  
+> **Interface:** ReadQuest UX, with configurable KOReader integration  
+> **License:** GNU GPL v3.0 — see [`LICENSE`](LICENSE)
+
 
 [![Support via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/sinhsoi)
 [![Latest Release](https://img.shields.io/github/v/release/mrHizen/readquest.koplugin?display_name=tag)](https://github.com/mrHizen/readquest.koplugin/releases)
 
 ---
+
+## Highlights
+
+- **Book Collection home:** browse the KOReader library with book covers, grid or list layout, search, sorting, filters, and book details.
+- **Reader Passport:** reader ranks, reading milestones, awards, completed-book timeline, and a shareable profile card.
+- **Reading history and analytics:** page and time totals, session history, active days, reading calendar, reading pace, and weekly/monthly/yearly summaries.
+- **Reading plans and TBR:** keep a want-to-read queue, set a deadline for a book, and follow the progress needed to reach it.
+- **Weekly reading challenges:** reader-focused goals based on pages, active reading days, books, and daily goals.
+- **KOReader Statistics import:** use existing reading history from KOReader's Statistics database without writing to that database.
+- **Customizable controls:** Quick Controls, navigation shortcuts, status-bar progress, notifications, and reading preferences.
+- **Local backups and updater:** create or restore ReadQuest backups and check for releases from the project's GitHub repository.
+
+## What changed from the classic v3.4.0 release?
+
+The classic v3.4.0 release described ReadQuest as an RPG reading game. Its main loop used EXP, levels, daily-goal bonuses and streak multipliers, book Boss battles, loot drops, inventory/trophies, and RPG achievements.
+
+ReadQuest 3.5.66 takes a different direction:
+
+| Area | Classic v3.4.0 experience | ReadQuest 3.5.66 |
+|---|---|---|
+| Main focus | RPG progression layered over reading | Real reading history and library management |
+| Home screen | RPG dashboard and game-oriented screens | Book Collection |
+| Progression | EXP, levels, streak multipliers, Boss rewards | Reader ranks based on completed books, plus page-reading milestones |
+| Book interaction | Treat a book as a Boss encounter | Browse, search, filter, edit metadata, organize, and track books |
+| Rewards | Boss victories, random loot, inventory, trophies | Reader awards, milestones, weekly reading challenges, and recaps |
+| Reading organization | Primarily game progress and achievements | TBR queue, custom collections, tags, series, and reading plans |
+| Statistics | RPG-oriented recap and session EXP | Reading pages, time, sessions, active days, pace, and period trends |
+| KOReader data | ReadQuest's own reading/game state | Can read existing KOReader Statistics history for the Reader Passport |
+
+This is a **Reader-only release**. EXP, Boss battles, loot, inventory, and the old Gamer/RPG progression are no longer part of the active Reader Passport experience. The new reader rank is based on completed books rather than accumulated EXP. Weekly challenges are reading goals, not RPG reward loops.
+
+### Important upgrade note
+
+When upgrading an older Gamer/RPG installation to 3.5.66, ReadQuest migrates compatible reading data and removes legacy Gamer/RPG progression fields from **ReadQuest's own storage**. Reading totals and history, sessions, reading plans, TBR data, and Book Collection metadata are retained where they are compatible with the Reader data model.
+
+**Legacy EXP, Boss, loot, inventory, and RPG achievement progress is not carried forward as Reader Passport progress.** Back up your ReadQuest data before upgrading if you want to keep a copy of the old installation's state.
+
+The migration does not modify KOReader's Statistics database, per-book DocSettings, or the original book files.
+
+---
+
+## Features
+
+### 1. Book Collection
+
+Book Collection is the ReadQuest home screen and provides a library view built around the books available to KOReader.
+
+- Browse book covers in **grid** or **list** layout.
+- Search by book information and sort the library using available book fields.
+- Filter by reading state, favorites, TBR, reading-again status, author, genre/tags, series, and custom collections.
+- Open a book's details to review its available metadata and reading progress.
+- Edit ReadQuest metadata such as title, author, tags, genre, and series without renaming the original book file.
+- Mark books as favorites, add them to TBR, mark them for rereading, hide them from normal views, or add them to one or more custom collections.
+- Create, rename, and delete custom collections. A collection is an organizational label; it does not move or delete the books it contains.
+- Detect library changes and refresh the Book Collection index.
+
+**Deleting a collection does not delete books.** It removes the collection and its membership links from ReadQuest. Deleting an actual book file is a separate, explicit action in the book-management interface.
+
+ReadQuest also excludes its legacy generated sleep-card images from Book Collection views. Those old image files are left untouched; user files are not deleted by this cleanup.
+
+### 2. Reader Passport
+
+Reader Passport turns reading activity into a personal reading record rather than an RPG character sheet.
+
+- Reader ranks progress with completed books.
+- Page milestones recognize cumulative reading milestones.
+- Reading awards record selected achievements and milestones.
+- A completed-book timeline shows the books and completion dates recorded by ReadQuest. Covers are shown when a matching local book can be resolved.
+- The passport overview brings together completed books, pages, time, active days, and other reading metrics.
+- Export a Reader Passport card as an image when you want to share your reading profile.
+
+The exported profile card is a manual sharing feature. **ReadQuest 3.5.66 does not provide a custom sleep-screen feature or generate profile images when the device sleeps.**
+
+In 3.5.66, the abandoned custom sleep-screen integration is not active. If an older ReadQuest version changed KOReader's sleep-screen settings, the upgrade migration attempts to restore the previous KOReader settings without overwriting a different value you have chosen since then.
+
+### 3. Reading history and analytics
+
+ReadQuest records reading sessions and aggregates reading activity over time.
+
+Depending on the available history, the analytics can include:
+
+- Pages read and reading time.
+- Session history and per-session details.
+- Active reading days, daily-goal completion, and reading streaks.
+- Average reading pace and reading consistency.
+- A reading calendar based on daily activity.
+- Weekly, monthly, and yearly summaries.
+- Per-book statistics such as pages and time read, plus the most frequent reading time window when the underlying session data is sufficient.
+- Period-over-period comparisons and page-activity trends.
+
+Trend charts describe recorded reading activity (for example, pages read over time). They do not claim to measure a reader's subjective interest or enjoyment.
+
+### 4. KOReader Statistics history
+
+ReadQuest can use existing information from KOReader's local `statistics.sqlite3` database to build Reader Passport history. This is useful when you have already read books before installing or upgrading ReadQuest.
+
+- The import reads the existing Statistics database; it does not write to or modify that database.
+- Available history is reconciled with ReadQuest's local book information where possible.
+- Unsupported or excluded formats may not contribute to Reader Passport book-completion counts.
+- If a book cannot be matched confidently, ReadQuest avoids inventing a match.
+
+The amount of history available depends on what KOReader has recorded and whether the relevant book can be identified.
+
+### 5. Reading plans and TBR
+
+- Add books to a **To Be Read (TBR)** queue.
+- Create a reading plan for a book and set a target completion date.
+- Track the current page and plan progress.
+- Estimate the pages-per-day pace needed to meet a deadline when enough information is available.
+- Complete or cancel a plan when your reading priorities change.
+
+TBR and reading-plan entries are ReadQuest metadata. They do not move, rename, or copy the actual book files.
+
+### 6. Weekly reading challenges
+
+Reader-focused weekly challenges use reading activity already recorded by ReadQuest. Core objectives include:
+
+- Read a target number of pages during the week.
+- Read on a target number of days.
+- Read multiple books during the week.
+- Meet the daily reading goal on multiple days.
+
+Weekly progress and recap screens help you review the week. The Reader-only challenge system does not use Boss battles, loot, or EXP rewards.
+
+### 7. ReadQuest UX and customization
+
+- A custom, monochrome interface designed for e-ink readability.
+- Configurable ReadQuest UX integration with KOReader.
+- Quick Controls for supported KOReader/device actions.
+- Customizable navigation shortcuts to available KOReader tools and plugins.
+- Optional reading progress in the KOReader status area.
+- Configurable page-turn notifications and end-of-session summaries.
+- Reading preferences such as the daily page goal and page-credit timing thresholds.
+- Interface language selection or automatic language detection.
+
+Included interface languages: **English, Vietnamese, French, Japanese, Chinese, and Korean**.
+
+The availability of hardware-related Quick Controls (for example, frontlight or warm light) depends on the device and the KOReader build.
+
+### 8. Backups and updates
+
+- Create local ReadQuest backups and restore a previous backup from the plugin.
+- Backup restore validates the backup before applying it and creates a safety backup of the current state first.
+- Use the built-in updater to check for releases from the project's GitHub repository, or install a release manually.
+
+The updater requires network access when checking or downloading a release. Normal reading records and plugin state are stored locally in KOReader's data/settings area.
+
+---
+
+## Installation
+
+1. Download the `ReadQuest-3.5.66.zip` release package.
+2. Extract the archive.
+3. Copy the complete `readquest.koplugin` folder into KOReader's `plugins` directory. The resulting structure should look like this:
+
+   ```text
+   koreader/
+   └── plugins/
+       └── readquest.koplugin/
+           ├── _meta.lua
+           ├── main.lua
+           ├── readquest_core.lua
+           ├── readquest_i18n.lua
+           ├── readquest_icons.lua
+           ├── readquest_ui.lua
+           ├── readquest_updater.lua
+           └── icon_pack_LICENSES.txt
+   ```
+
+4. Restart KOReader.
+5. Open ReadQuest from KOReader's plugin/tools menu. You can also configure ReadQuest to open at startup.
+
+The location of the `plugins` directory depends on the KOReader installation and device. Do not place the plugin folder inside another nested `readquest.koplugin` folder.
+
+## Updating from an earlier version
+
+1. Back up your ReadQuest data from the plugin's backup tools, or make a copy of KOReader's settings/data directory.
+2. Close KOReader.
+3. Replace the old `readquest.koplugin` directory with the one from the new release. Do not delete the KOReader settings/data directory.
+4. Start KOReader and allow the migration to complete.
+
+For upgrades from the old Gamer/RPG experience, read the **Important upgrade note** above: legacy RPG progression is intentionally removed from ReadQuest storage, while compatible reading records and library metadata are retained.
+
+## Data storage and privacy
+
+- ReadQuest stores its own configuration, reading records, plans, TBR entries, Book Collection metadata, and backups locally in KOReader's data/settings area.
+- Book Collection indexes local library files and reads book metadata/covers as needed. It does not move or copy your books just to organize them.
+- KOReader Statistics history is read from the local `statistics.sqlite3` database; ReadQuest does not write to that database.
+- Deleting a custom collection removes only the collection and its membership records. It does not delete the underlying books.
+- The built-in updater contacts GitHub when you check for or download an update.
+- ReadQuest does not require a ReadQuest account or a ReadQuest-hosted cloud service for its reading features.
+
+## Troubleshooting
+
+- **ReadQuest does not appear in KOReader:** check that the folder is named `readquest.koplugin`, is directly inside KOReader's `plugins` directory, and contains `_meta.lua` and the Lua source files. Restart KOReader after installation.
+- **A book is missing from Book Collection:** confirm that KOReader can open the file and that the file is in a location indexed by the current KOReader library. Then use the Book Collection refresh action.
+- **Historical statistics are incomplete:** confirm that KOReader has recorded the reading sessions in its Statistics database. ReadQuest cannot reconstruct history that KOReader did not store or reliably match.
+- **A cover or metadata field is missing:** some formats or files do not expose complete metadata. You can edit ReadQuest's own book metadata where the interface provides that option.
+- **An update fails:** install the release manually and check that the plugin folder was fully replaced rather than nested inside the previous folder.
+
+When reporting a problem, include the KOReader version, device/firmware, ReadQuest version, steps to reproduce, and relevant KOReader log messages. Remove personal book titles or file paths from logs before sharing them publicly if you do not want to disclose them.
+
+## Project files
+
+- [`LICENSE`](LICENSE) — project license.
+- [`icon_pack_LICENSES.txt`](icon_pack_LICENSES.txt) — notices for bundled icon assets.
+
+## Credits
+
+ReadQuest is built for [KOReader](https://koreader.rocks/). Thanks to the KOReader project and the open-source contributors whose work makes this plugin possible.
+
+---
+
+**ReadQuest 3.5.66 — a reading companion focused on your library, your reading history, and your next book.**
+
+
+
+------------------------------
+V3.4.0 ReadQuest RGP Game Rank
+[Latest Release V3.4.0](https://github.com/mrHizen/readquest.koplugin/releases#release-v3.4.0)
 <p align="center">
 <img width="1264" height="848" alt="Gemini_Generated_Image_66qko966qko966qk" src="https://github.com/user-attachments/assets/a8e73474-c5a1-44ae-88cd-6ed590041ca3" />
 
