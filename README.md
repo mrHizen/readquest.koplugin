@@ -1,12 +1,10 @@
 <p align="center">
-  <a href="README.md"><strong>🇬🇧 ENGLISH</strong></a>
-  &nbsp; | &nbsp;
-  <a href="README.vi.md">🇻🇳 TIẾNG VIỆT</a>
+<a href="README.md"><strong>🇬🇧 ENGLISH</strong></a> &nbsp;|&nbsp; <a href="README.vi.md">🇻🇳 TIẾNG VIỆT</a> &nbsp;|&nbsp; <a href="README.zh-CN.md">🇨🇳 简体中文</a> &nbsp;|&nbsp; <a href="README.ko.md">🇰🇷 한국어</a> &nbsp;|&nbsp; <a href="README.ja.md">🇯🇵 日本語</a>
 </p>
 
 # ReadQuest UX — Library, Reading Tracker, and Reader Passport for KOReader
 
-ReadQuest 3.5.xx is a major redesign of the classic ReadQuest experience. It moves away from the original RPG-style loop and puts your real library and reading history at the center: browse and organize books, track reading sessions, build a To Be Read (TBR) queue, create reading plans, take part in weekly reading challenges, and review long-term progress. Used in conjunction with ZenOS, SimpleUI, and BookShelf
+ReadQuest 3.5.xx is a major redesign of the classic ReadQuest experience. It moves away from the original RPG-style loop and puts your real library and reading history at the center: browse and organize books, track reading sessions, build a To Be Read (TBR) queue, create reading plans, take part in weekly reading challenges, and review long-term progress.
 
 <p align="center">
   <img width="1200" height="896" alt="ReadQuest UX" src="https://github.com/user-attachments/assets/7e63a154-6b7c-43a7-a5bb-5c3f45202525" />
