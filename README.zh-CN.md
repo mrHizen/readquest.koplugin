@@ -41,7 +41,108 @@ ReadQuest 3.5.xx 对经典版 ReadQuest 进行了重大重新设计。新版本�
 ---
 
 <a id="screenshots-and-user-guide--v3566"></a>
+## v3.6.5 新变化（对比 v3.5.73）
 
+ReadQuest **v3.6.5** 进一步打磨了 ReadQuest UX 体验：新增 Coverflow 书库视图，增强了“快捷控制”、“主页与导航”以及统计文件格式的自定义能力，在“读者档案”中加入 30 天阅读热情仪表盘，并提供更清晰的“每周阅读目标”面板。
+
+| 项目 | v3.5.73 | v3.6.5 |
+|---|---|---|
+| **书库视图模式** | 网格视图（Grid）与列表视图（List） | 新增 **Coverflow / 轮播视图**，附带底部缩略图条与快捷打开按钮 |
+| **顶部状态栏** | 基础标题栏 | 显示实时时间、日期、电量、**快捷控制**入口以及可点击的**等级徽章** |
+| **书库侧边栏** | 标签、作者、系列、状态、书单 | 新增 **Home folder...** 入口，可直接按主目录浏览 |
+| **读者档案** | 等级、Top 5 书籍、快捷统计 | 新增 **近 30 天阅读热情** 仪表盘（0–100 分刻度） |
+| **书籍详情** | 书籍信息与基础操作 | 新增直接切换 **KOReader 阅读状态**（*正在阅读、暂缓、已读完、重置*），并保留*喜欢、想读、重读、书单、隐藏、删除文件* |
+| **每周阅读目标** | 简单的每周页数统计 | 扩展为 4 张周目标卡片（*坚持页数、稳步学者、书库探索者、每日自律*） |
+| **统计数据源** | 固定/自动过滤格式 | 支持在 **55 种 KOReader 支持的文件格式**中精细勾选（*电子书*；*PDF、固定版式与漫画*等） |
+| **快捷控制与导航** | 固定系统开关与基础快捷项 | 快捷控制支持 **+ 插件**，主页与导航支持 **+ 添加 KOReader 插件快捷方式**，并可改名/换图标/切换标签显示 |
+
+---
+
+## 截图与使用指南 — v3.6.5
+
+> **截图说明：** 以下界面截图均在 KOReader 上的 ReadQuest **v3.6.5** 中截取。后续版本可能会调整布局或菜单名称。
+
+### 书库、读者档案与书籍详情
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143005" src="https://github.com/user-attachments/assets/5d9a5ab9-3c4e-42a1-a304-d330b9794f54" /></p>
+  <p><strong>01 — Coverflow 视图、侧边栏与当前选中书籍面板</strong></p>
+  <p>除网格与列表视图外，<strong>书库</strong>新增了 <strong>Coverflow / 轮播</strong> 模式。顶部栏显示时间、日期、电量、<strong>快捷控制</strong>按钮及可点击的<strong>等级徽章</strong>（<code>LV 2 · Apprentice reader</code>）。左侧边栏新增 <strong>Home folder</strong>，左下角面板显示当前选中书籍及<strong>打开、喜欢、TBR、编辑、隐藏</strong>操作。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143011" src="https://github.com/user-attachments/assets/18d5d33b-6e3b-4578-8505-3735def0d4ea" /></p>
+  <p><strong>02 — 全宽 Coverflow 视图</strong></p>
+  <p>收起侧边栏即可将 Coverflow 展示区扩展至全屏宽度。可通过左右箭头或底部缩略图条浏览封面、查看阅读进度标签与序号（<code>1/111</code>），并使用 <strong>OPEN</strong> 按钮直接打开书籍。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143020" src="https://github.com/user-attachments/assets/4c4507ff-a1a2-43fb-98bf-4da2d0d16eee" /></p>
+  <p><strong>03 — 读者档案与阅读热情仪表盘</strong></p>
+  <p>打开<strong>读者档案</strong>查看当前段位与升级进度（<code>Rank 2 · Apprentice reader</code>，<code>9 / 15 books</code>）、已过等级、已完成书籍、阅读时长、<strong>我读过的前 5 本书</strong>与<strong>快捷统计</strong>。v3.6.5 新增 <strong>近 30 天阅读热情</strong> 仪表盘（<code>0–100</code>）和<strong>分享读者档案</strong>按钮。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143044" src="https://github.com/user-attachments/assets/d9e1b948-2c7d-4c56-9df4-b4d28c70be7d" /></p>
+  <p><strong>04 — Coverflow 模式下的 Home folder 筛选</strong></p>
+  <p>在左侧边栏选择 <strong>Home folder...</strong> 可将书库范围限定在已配置的主目录内，同时保留搜索、排序、视图切换及左下角操作栏。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143049" src="https://github.com/user-attachments/assets/05bc9eec-32b0-4132-879f-66770ffb16dd" /></p>
+  <p><strong>05 — 书籍详情与 KOReader 阅读状态</strong></p>
+  <p><strong>书籍详情</strong>页面展示封面、书名、作者、阅读信息（页数、已读百分比、时长、开始/完成/最后阅读日期、文件大小）及简介。底部按钮支持设置 <strong>KOReader 阅读状态</strong>（<em>正在阅读、暂缓、已读完、重置</em>）或管理<strong>喜欢、TBR、重读、书单、隐藏</strong>与<strong>删除文件</strong>。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143100" src="https://github.com/user-attachments/assets/1a9978bc-d537-4151-ab08-f4e304beee4c" /></p>
+  <p><strong>06 — 自定义快捷控制</strong></p>
+  <p>配置阅读面板按钮，通过 <strong>+ Plugin</strong> 添加当前启用 KOReader 插件的一级功能，切换<strong>显示快捷控制标签</strong>以获得更大图标，开关<strong>亮度滑块</strong>或<strong>暖光滑块</strong>，并调整顺序、编辑或移除快捷项。</p>
+</td>
+</tr>
+</table>
+
+### 导航、每周阅读目标、统计数据源与阅读侧抽屉
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143107" src="https://github.com/user-attachments/assets/7bc649f8-9f90-4ca7-a315-5730776656be" /></p>
+  <p><strong>07 — 主页与导航快捷方式</strong></p>
+  <p>可切换<strong>启动时打开 ReadQuest</strong>与<strong>显示导航标签</strong>，并通过 <strong>+ 添加 KOReader 插件快捷方式</strong>将外部插件（如 <em>News</em> 或 <em>Z-library</em>）固定到底部导航栏，支持自定义图标、标签与移除。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143122" src="https://github.com/user-attachments/assets/12ab5fac-91fe-456c-b5b7-3e2c4ec69c6c" /></p>
+  <p><strong>08 — 每周阅读目标与周目标卡片</strong></p>
+  <p>切换周次查看<strong>本周页数</strong>、<strong>阅读天数</strong>与<strong>记录时长</strong>，并查看四张<strong>每周阅读目标</strong>卡片：<em>Pages of Perseverance</em>、<em>Steady Scholar</em>、<em>Library Explorer</em> 与 <em>Daily Discipline</em>。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143131" src="https://github.com/user-attachments/assets/4d4c674a-6c6d-4d0e-aa23-8ecad4c2c723" /></p>
+  <p><strong>09 — 统计数据源：电子书格式</strong></p>
+  <p>选择哪些文件类型计入读者等级、奖励与阅读时间线，或一键选择<strong>所有 KOReader 支持的格式</strong>（图示为 <code>36 of 55 formats selected</code>）。第 1/7 页包含电子书格式：<code>.AZW</code>、<code>.EPUB</code>、<code>.EPUB3</code>、<code>.FB2</code>、<code>.MOBI</code>、<code>.PDB</code>、<code>.PRC</code>。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143133" src="https://github.com/user-attachments/assets/10738620-bd8e-4237-bb60-2686674f1bda" /></p>
+  <p><strong>10 — 统计数据源：PDF、固定版式与漫画</strong></p>
+  <p>第 2/7 页涵盖 <strong>PDF、固定版式与漫画</strong> 格式（如 <code>.CBR</code>、<code>.CBT</code>、<code>.CBZ</code>、<code>.DJV</code>、<code>.DJVU</code>、<code>.PDF</code>、<code>.XPS</code>），方便将漫画或固定版式文档纳入或排除出阅读统计。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_Reader_Drawer_Binh pháp Tôn Tử và hơn 200 trận đánh nổi tiếng trong lịch sử Trung Quốc - Ngô Như Tung EPUB_p276_2026-12-02_143216" src="https://github.com/user-attachments/assets/babca7ef-ab82-445d-80da-c9b9811a1568" /></p>
+  <p><strong>11 — 阅读时 ReadQuest 控制抽屉</strong></p>
+  <p>在 KOReader 阅读界面中呼出控制抽屉，可查看封面、书名、作者、当前页/总页数与进度条，跳转指定页码或快速触发已配置的快捷控制。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143233" src="https://github.com/user-attachments/assets/b9be1ccd-bd14-4c20-b343-50ea5a1b2521" /></p>
+  <p><strong>12 — 阅读会话控制界面（v3.6.5）</strong></p>
+  <p>KOReader 阅读过程中的补充截图（<code>143233</code>），展示阅读时的快捷操作界面。</p>
+</td>
+</tr>
+</table>
 ## v3.5.66 截图与使用指南
 
 ReadQuest 直接在 KOReader 中提供书库管理与阅读追踪工作区。除了浏览、整理书籍和建立阅读清单外，插件还提供读者资料、按完成书籍数量晋级的等级、成就、活动日历、阅读报告、阅读目标和每周挑战。
