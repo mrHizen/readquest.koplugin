@@ -39,7 +39,108 @@ ReadQuest 3.5.xx là phiên bản thiết kế lại lớn của ReadQuest cổ 
 - [Tài liệu lưu trữ v3.4.0](#tài-liệu-lưu-trữ-readquest-v340--phiên-bản-trò-chơi-rpg)
 
 ---
+## Điểm mới trong v3.6.5 (So với v3.5.73)
 
+ReadQuest **v3.6.5** tinh chỉnh trải nghiệm ReadQuest UX với chế độ duyệt thư viện Coverflow mới, tùy biến sâu hơn cho Điều khiển nhanh, Trang chủ & Điều hướng và nguồn định dạng tệp thống kê, nâng cấp Hồ sơ độc giả với đồng hồ đo mức độ nhiệt huyết 30 ngày, cùng bảng theo dõi Mục tiêu đọc sách tuần trực quan hơn.
+
+| Hạng mục | v3.5.73 | v3.6.5 |
+|---|---|---|
+| **Chế độ xem thư viện** | Chế độ Lưới (Grid) và Danh sách (List) | Thêm chế độ **Coverflow / Băng chuyền** kèm thanh ảnh thu nhỏ bên dưới và nút mở nhanh |
+| **Thanh trạng thái trên cùng** | Thanh tiêu đề cơ bản | Hiển thị đồng hồ thời gian thực, ngày tháng, mức pin, nút **Điều khiển nhanh** và **Huy hiệu Cấp bậc** chạm để mở hồ sơ |
+| **Thanh bên thư viện** | Thẻ, Tác giả, Bộ sách, Trạng thái, Bộ sưu tập | Thêm lối tắt **Thư mục Home...** để duyệt trực tiếp thư mục gốc |
+| **Hồ sơ độc giả** | Cấp bậc, Top 5 sách, Thống kê nhanh | Thêm đồng hồ **Nhiệt huyết đọc sách (30 ngày gần nhất)** thang 0–100 (từ *Tụt hứng* đến *Say mê*) |
+| **Chi tiết sách** | Thông tin sách và thao tác cơ bản | Thêm nút chỉnh trực tiếp **Trạng thái đọc KOReader** (*Đang đọc, Tạm dừng, Đã hoàn thành, Đặt lại*) cùng *Thích, TBR, Đọc lại, Bộ sưu tập, Ẩn, Xóa tệp* |
+| **Mục tiêu đọc sách tuần** | Bộ đếm số trang theo tuần đơn giản | Mở rộng với 4 thẻ mục tiêu tuần (*Thư pháp tích lũy, Đèn sách bền bỉ, Người khám phá thư viện, Kỷ luật mỗi ngày*) |
+| **Nguồn dữ liệu thống kê** | Lọc định dạng cố định/tự động | Tùy chọn từng định dạng trong **55 định dạng tệp KOReader hỗ trợ** (*Sách điện tử*; *PDF, tài liệu cố định & truyện tranh*, v.v.) |
+| **Điều khiển nhanh & Điều hướng** | Nút hệ thống cố định và lối tắt cơ bản | Thêm **+ Plugin** trong Điều khiển nhanh, **+ Thêm lối tắt plugin KOReader** trong Trang chủ & Điều hướng, đổi tên/đổi biểu tượng và bật/tắt nhãn chữ |
+
+---
+
+## Ảnh chụp màn hình và hướng dẫn sử dụng — v3.6.5
+
+> **Lưu ý ảnh chụp màn hình:** Các ảnh giao diện dưới đây được chụp trên ReadQuest **v3.6.5** chạy trên KOReader. Bố cục và nhãn menu có thể thay đổi ở các phiên bản sau.
+
+### Thư viện sách, Hồ sơ độc giả & Chi tiết sách
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143005" src="https://github.com/user-attachments/assets/5d9a5ab9-3c4e-42a1-a304-d330b9794f54" /></p>
+  <p><strong>01 — Chế độ Coverflow kèm thanh bên & khung Sách đang chọn</strong></p>
+  <p>Bên cạnh chế độ Lưới và Danh sách, <strong>Thư viện sách</strong> bổ sung chế độ <strong>Coverflow / Băng chuyền</strong>. Thanh trên hiển thị giờ, ngày, pin, nút <strong>Điều khiển nhanh</strong> và <strong>Huy hiệu Cấp bậc</strong> (<code>LV 2 · Apprentice reader</code>). Thanh bên có thêm lối tắt <strong>Home folder</strong>, còn khung dưới bên trái hiển thị sách đang chọn và các nút <strong>Mở, Thích, TBR, Sửa, Ẩn</strong>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143011" src="https://github.com/user-attachments/assets/18d5d33b-6e3b-4578-8505-3735def0d4ea" /></p>
+  <p><strong>02 — Chế độ Coverflow toàn chiều rộng</strong></p>
+  <p>Thu gọn thanh bên để mở rộng vùng trưng bày Coverflow ra toàn màn hình. Lướt bìa sách lớn bằng mũi tên hai bên hoặc thanh ảnh thu nhỏ phía dưới, xem nhãn tiến độ và bộ đếm vị trí (<code>1/111</code>), và mở sách nhanh bằng nút <strong>MỞ</strong>.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143020" src="https://github.com/user-attachments/assets/4c4507ff-a1a2-43fb-98bf-4da2d0d16eee" /></p>
+  <p><strong>03 — Hồ sơ độc giả & Đồng hồ Nhiệt huyết đọc sách</strong></p>
+  <p>Mở <strong>Hồ sơ độc giả</strong> để xem cấp bậc hiện tại và tiến độ lên bậc tiếp theo (<code>Rank 2 · Apprentice reader</code>, <code>9 / 15 books</code>), số cấp đã qua, sách hoàn thành, giờ đọc, <strong>Top 5 sách đã đọc</strong> và <strong>Thống kê nhanh</strong>. Bản 3.6.5 bổ sung đồng hồ <strong>Nhiệt huyết đọc sách (30 ngày gần nhất)</strong> thang <code>0–100</code> (từ <em>Tụt hứng</em> đến <em>Say mê</em>) cùng nút <strong>Chia sẻ hồ sơ độc giả</strong>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143044" src="https://github.com/user-attachments/assets/d9e1b948-2c7d-4c56-9df4-b4d28c70be7d" /></p>
+  <p><strong>04 — Lọc theo thư mục Home trong chế độ Coverflow</strong></p>
+  <p>Chọn <strong>Home folder...</strong> ở thanh bên để giới hạn danh sách sách theo thư mục gốc đã thiết lập, đồng thời vẫn giữ sẵn ô tìm kiếm, sắp xếp, đổi kiểu hiển thị và thanh thao tác <strong>Sách đang chọn</strong>.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143049" src="https://github.com/user-attachments/assets/05bc9eec-32b0-4132-879f-66770ffb16dd" /></p>
+  <p><strong>05 — Chi tiết sách & Trạng thái đọc KOReader</strong></p>
+  <p>Màn hình <strong>Chi tiết sách</strong> hiển thị bìa, tên sách, tác giả, thông tin đọc (số trang, % đã đọc, thời gian, ngày bắt đầu/hoàn thành/lần đọc cuối, dung lượng tệp) và mô tả. Các nút thao tác cho phép đặt <strong>Trạng thái đọc KOReader</strong> (<em>Đang đọc, Tạm dừng, Đã hoàn thành, Đặt lại</em>) hoặc quản lý <strong>Thích, TBR, Đọc lại, Bộ sưu tập, Ẩn</strong> và <strong>Xóa tệp</strong>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143100" src="https://github.com/user-attachments/assets/1a9978bc-d537-4151-ab08-f4e304beee4c" /></p>
+  <p><strong>06 — Tùy chỉnh Điều khiển nhanh</strong></p>
+  <p>Chọn các nút hiển thị trên bảng điều khiển khi đọc, thêm thao tác cấp cao nhất từ các plugin KOReader đang hoạt động qua <strong>+ Plugin</strong>, bật/tắt <strong>Hiển thị nhãn điều khiển nhanh</strong> để dùng biểu tượng lớn hơn, bật/tắt <strong>Thanh độ sáng</strong> hoặc <strong>Thanh ánh sáng vàng</strong>, và sắp xếp, sửa hoặc xóa lối tắt.</p>
+</td>
+</tr>
+</table>
+
+### Điều hướng, Mục tiêu đọc sách tuần, Nguồn dữ liệu thống kê & Ngăn kéo đọc
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143107" src="https://github.com/user-attachments/assets/7bc649f8-9f90-4ca7-a315-5730776656be" /></p>
+  <p><strong>07 — Trang chủ & Điều hướng</strong></p>
+  <p>Bật/tắt <strong>Mở ReadQuest khi khởi động</strong> và <strong>Hiển thị nhãn điều hướng</strong>, đồng thời dùng <strong>+ Thêm lối tắt plugin KOReader</strong> để ghim các plugin ngoài (như <em>News</em> hoặc <em>Z-library</em>) lên thanh điều hướng dưới cùng cùng nút đổi biểu tượng, nhãn và xóa.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143122" src="https://github.com/user-attachments/assets/12ab5fac-91fe-456c-b5b7-3e2c4ec69c6c" /></p>
+  <p><strong>08 — Mục tiêu đọc sách tuần & Các mục tiêu tuần</strong></p>
+  <p>Chuyển qua lại giữa các tuần để xem <strong>Số trang trong tuần</strong>, <strong>Ngày có đọc</strong> và <strong>Thời gian ghi nhận</strong>, đi kèm 4 thẻ mục tiêu: <strong>Trang kiên trì</strong>, <strong>Độc giả bền bỉ</strong>, <strong>Nhà thám hiểm thư viện</strong> và <strong>Kỷ luật mỗi ngày</strong>.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143131" src="https://github.com/user-attachments/assets/4d4c674a-6c6d-4d0e-aa23-8ecad4c2c723" /></p>
+  <p><strong>09 — Nguồn dữ liệu thống kê: Sách điện tử</strong></p>
+  <p>Chọn loại tệp được tính vào cấp độ Độc giả, danh hiệu và dòng thời gian đọc—hoặc chọn <strong>Tất cả định dạng KOReader hỗ trợ</strong> (ảnh hiển thị <code>36 of 55 formats selected</code>). Trang 1/7 liệt kê các định dạng sách điện tử gồm <code>.AZW</code>, <code>.EPUB</code>, <code>.EPUB3</code>, <code>.FB2</code>, <code>.MOBI</code>, <code>.PDB</code> và <code>.PRC</code>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143133" src="https://github.com/user-attachments/assets/10738620-bd8e-4237-bb60-2686674f1bda" /></p>
+  <p><strong>10 — Nguồn dữ liệu thống kê: PDF, tài liệu cố định & truyện tranh</strong></p>
+  <p>Trang 2/7 hiển thị nhóm <strong>PDF, tài liệu cố định & truyện tranh</strong> như <code>.CBR</code>, <code>.CBT</code>, <code>.CBZ</code>, <code>.DJV</code>, <code>.DJVU</code>, <code>.PDF</code> và <code>.XPS</code>, giúp bạn đưa vào hoặc loại trừ manga, truyện tranh và tệp trang cố định khỏi thống kê đọc.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_Reader_Drawer_Binh pháp Tôn Tử và hơn 200 trận đánh nổi tiếng trong lịch sử Trung Quốc - Ngô Như Tung EPUB_p276_2026-12-02_143216" src="https://github.com/user-attachments/assets/babca7ef-ab82-445d-80da-c9b9811a1568" /></p>
+  <p><strong>11 — Ngăn kéo điều khiển ReadQuest khi đọc</strong></p>
+  <p>Mở bảng điều khiển ngay khi đang đọc trong KOReader để xem bìa, tên sách, tác giả, trang hiện tại/tổng số trang và thanh tiến độ, nhảy tới trang bất kỳ hoặc kích hoạt nhanh các lối tắt và điều khiển đã cấu hình.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143233" src="https://github.com/user-attachments/assets/b9be1ccd-bd14-4c20-b343-50ea5a1b2521" /></p>
+  <p><strong>12 — Giao diện điều khiển trong phiên đọc (v3.6.5)</strong></p>
+  <p>Ảnh chụp bổ sung trong phiên đọc trên KOReader (<code>143233</code>) minh họa các thao tác điều khiển nhanh khi đọc sách.</p>
+</td>
+</tr>
+</table>
 ## ReadQuest v3.5.66 — Hướng dẫn sử dụng
 
 ReadQuest bổ sung một không gian quản lý thư viện và theo dõi hành trình đọc sách ngay trong KOReader. Bên cạnh việc duyệt sách, phân loại và tạo danh sách đọc, plugin còn có hồ sơ người đọc, cấp bậc theo mốc đọc, thành tựu, lịch hoạt động, báo cáo thống kê, mục tiêu và thử thách tuần.
