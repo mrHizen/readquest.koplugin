@@ -41,7 +41,108 @@ ReadQuest 3.5.xx는 기존 ReadQuest 경험을 크게 재설계한 버전입니�
 ---
 
 <a id="screenshots-and-user-guide--v3566"></a>
+## v3.6.5 변경 사항 (v3.5.73 대비)
 
+ReadQuest **v3.6.5**는 새로운 Coverflow 라이브러리 보기, 빠른 제어·홈 및 탐색·통계 데이터 소스에 대한 더 깊은 사용자 지정, 최근 30일 독서 열정 게이지가 추가된 독자 프로필, 그리고 한눈에 보는 주간 독서 목표 화면을 통해 ReadQuest UX 경험을 한층 다듬었습니다.
+
+| 항목 | v3.5.73 | v3.6.5 |
+|---|---|---|
+| **라이브러리 보기 모드** | 그리드(Grid) 및 목록(List) 보기 | 하단 썸네일 바 및 빠른 열기 버튼이 포함된 **Coverflow / 캐러셀 보기** 추가 |
+| **상단 상태 헤더** | 기본 제목 표시줄 | 현재 시각, 날짜, 배터리 잔량, **빠른 제어** 버튼, 탭하여 여는 **등급 배지** 표시 |
+| **라이브러리 사이드바** | 태그, 저자, 시리즈, 상태, 컬렉션 | 루트 폴더로 바로 이동하는 **Home folder...** 바로가기 추가 |
+| **독자 프로필** | 등급, Top 5 도서, 빠른 통계 | **최근 30일 독서 열정(Reading Enthusiasm)** 게이지(0–100 척도) 추가 |
+| **도서 상세** | 도서 정보 및 기본 작업 | **KOReader 읽기 상태**(*읽는 중, 보류, 완독, 초기화*) 직접 지정 및 *좋아요, TBR, 다시 읽기, 컬렉션, 숨기기, 파일 삭제* 지원 |
+| **주간 독서 목표** | 단순 주간 페이지 카운터 | 4개의 주간 목표 카드(*꾸준한 페이지, 성실한 독서가, 라이브러리 탐험가, 매일의 규율*)로 확장 |
+| **통계 데이터 소스** | 고정/자동 형식 필터링 | **KOReader 지원 55개 파일 형식**별 세밀한 선택 가능(*전자책*; *PDF, 고정 레이아웃 및 만화* 등) |
+| **빠른 제어 및 탐색** | 고정 시스템 토글 및 기본 바로가기 | 빠른 제어에 **+ 플러그인**, 탐색에 **+ KOReader 플러그인 바로가기 추가** 지원 및 이름/아이콘/라벨 표시 설정 가능 |
+
+---
+
+## 스크린샷 및 사용자 가이드 — v3.6.5
+
+> **스크린샷 안내:** 아래 화면 이미지는 KOReader의 ReadQuest **v3.6.5**에서 캡처되었습니다. 레이아웃과 메뉴 명칭은 향후 버전에서 달라질 수 있습니다.
+
+### 서재, 독자 프로필 및 도서 상세
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143005" src="https://github.com/user-attachments/assets/5d9a5ab9-3c4e-42a1-a304-d330b9794f54" /></p>
+  <p><strong>01 — 사이드바가 있는 Coverflow 보기 및 선택된 도서 패널</strong></p>
+  <p>그리드 및 목록 보기 외에 <strong>서재(Book Collection)</strong>에 <strong>Coverflow / 캐러셀</strong> 모드가 추가되었습니다. 상단 헤더에 시각, 날짜, 배터리, <strong>빠른 제어</strong> 버튼과 <strong>등급 배지</strong>(<code>LV 2 · Apprentice reader</code>)가 표시되며, 왼쪽 사이드바에는 <strong>Home folder</strong>, 좌측 하단 패널에는 선택한 책과 <strong>열기, 좋아요, TBR, 편집, 숨기기</strong> 버튼이 있습니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143011" src="https://github.com/user-attachments/assets/18d5d33b-6e3b-4578-8505-3735def0d4ea" /></p>
+  <p><strong>02 — 전체 너비 Coverflow 보기</strong></p>
+  <p>사이드바를 접어 Coverflow 화면을 넓게 사용할 수 있습니다. 좌우 화살표나 하단 썸네일 바로 표지를 넘기고 진행률 배지와 위치 표시(<code>1/111</code>)를 확인한 뒤 <strong>OPEN</strong> 버튼으로 바로 책을 열 수 있습니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143020" src="https://github.com/user-attachments/assets/4c4507ff-a1a2-43fb-98bf-4da2d0d16eee" /></p>
+  <p><strong>03 — 독자 프로필 및 독서 열정 게이지</strong></p>
+  <p><strong>독자 프로필</strong>에서 현재 등급과 다음 등급까지의 진행도(<code>Rank 2 · Apprentice reader</code>, <code>9 / 15 books</code>), 통과한 레벨, 완독 권수, 독서 시간, <strong>내가 읽은 Top 5 도서</strong>, <strong>빠른 통계</strong>를 볼 수 있습니다. v3.6.5에는 <strong>최근 30일 독서 열정</strong> 게이지(<code>0–100</code>)와 <strong>독자 프로필 공유</strong> 버튼이 추가되었습니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143044" src="https://github.com/user-attachments/assets/d9e1b948-2c7d-4c56-9df4-b4d28c70be7d" /></p>
+  <p><strong>04 — Coverflow 보기에서 Home folder 필터링</strong></p>
+  <p>왼쪽 사이드바에서 <strong>Home folder...</strong>를 선택하면 지정한 홈 폴더 내 도서만 모아 보면서 검색, 정렬, 보기 전환 및 선택 도서 작업 패널을 그대로 활용할 수 있습니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143049" src="https://github.com/user-attachments/assets/05bc9eec-32b0-4132-879f-66770ffb16dd" /></p>
+  <p><strong>05 — 도서 상세 및 KOReader 읽기 상태</strong></p>
+  <p><strong>도서 상세</strong> 화면에는 표지, 제목, 저자, 읽기 정보(총 페이지, 읽은 비율, 시간, 시작/완독/최근 읽은 날짜, 파일 크기) 및 설명이 표시됩니다. 버튼으로 <strong>KOReader 읽기 상태</strong>(<em>읽는 중, 보류, 완독, 초기화</em>)를 설정하거나 <strong>좋아요, TBR, 다시 읽기, 컬렉션, 숨기기, 파일 삭제</strong>를 실행할 수 있습니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143100" src="https://github.com/user-attachments/assets/1a9978bc-d537-4151-ab08-f4e304beee4c" /></p>
+  <p><strong>06 — 빠른 제어 사용자 지정</strong></p>
+  <p>읽기 패널 버튼을 구성하고 <strong>+ Plugin</strong>으로 활성화된 KOReader 플러그인의 최상위 작업을 추가할 수 있습니다. 라벨 표시를 끄면 더 큰 아이콘으로 볼 수 있으며, <strong>밝기 슬라이더</strong>나 <strong>따뜻한 조명 슬라이더</strong> 설정 및 순서 변경·편집·삭제가 가능합니다.</p>
+</td>
+</tr>
+</table>
+
+### 탐색, 주간 독서 목표, 통계 데이터 소스 및 리더 서랍
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143107" src="https://github.com/user-attachments/assets/7bc649f8-9f90-4ca7-a315-5730776656be" /></p>
+  <p><strong>07 — 홈 및 탐색 바로가기</strong></p>
+  <p><strong>시작 시 ReadQuest 열기</strong>와 <strong>탐색 라벨 표시</strong>를 전환할 수 있으며, <strong>+ KOReader 플러그인 바로가기 추가</strong>로 외부 플러그인(예: <em>News</em>, <em>Z-library</em>)을 하단 탐색 바에 고정하고 아이콘·라벨 편집 및 제거를 할 수 있습니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143122" src="https://github.com/user-attachments/assets/12ab5fac-91fe-456c-b5b7-3e2c4ec69c6c" /></p>
+  <p><strong>08 — 주간 독서 목표 및 주간 목표 카드</strong></p>
+  <p>주 단위를 이동하며 <strong>이번 주 페이지</strong>, <strong>읽은 날</strong>, <strong>기록된 시간</strong>을 확인하고 4개의 <strong>주간 독서 목표(Weekly Reading Objectives)</strong> 카드(<em>Pages of Perseverance</em>, <em>Steady Scholar</em>, <em>Library Explorer</em>, <em>Daily Discipline</em>)로 달성 현황을 추적할 수 있습니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143131" src="https://github.com/user-attachments/assets/4d4c674a-6c6d-4d0e-aa23-8ecad4c2c723" /></p>
+  <p><strong>09 — 통계 데이터 소스: 전자책 형식</strong></p>
+  <p>독자 레벨, 어워드, 독서 타임라인에 반영할 파일 형식을 선택하거나 <strong>KOReader 지원 전체 형식</strong>을 선택할 수 있습니다(이미지는 <code>36 of 55 formats selected</code> 상태). 1/7 페이지에는 <code>.AZW</code>, <code>.EPUB</code>, <code>.EPUB3</code>, <code>.FB2</code>, <code>.MOBI</code>, <code>.PDB</code>, <code>.PRC</code> 등 전자책 형식이 표시됩니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143133" src="https://github.com/user-attachments/assets/10738620-bd8e-4237-bb60-2686674f1bda" /></p>
+  <p><strong>10 — 통계 데이터 소스: PDF, 고정 레이아웃 및 만화</strong></p>
+  <p>2/7 페이지는 <strong>PDF, 고정 레이아웃 및 만화</strong> 형식(<code>.CBR</code>, <code>.CBT</code>, <code>.CBZ</code>, <code>.DJV</code>, <code>.DJVU</code>, <code>.PDF</code>, <code>.XPS</code>)을 다루며, 만화나 고정 레이아웃 문서를 독서 통계에 포함하거나 제외할 수 있습니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_Reader_Drawer_Binh pháp Tôn Tử và hơn 200 trận đánh nổi tiếng trong lịch sử Trung Quốc - Ngô Như Tung EPUB_p276_2026-12-02_143216" src="https://github.com/user-attachments/assets/babca7ef-ab82-445d-80da-c9b9811a1568" /></p>
+  <p><strong>11 — 읽기 중 ReadQuest 리더 서랍</strong></p>
+  <p>KOReader에서 책을 읽는 도중 서랍 패널을 열어 표지, 제목, 저자, 현재/전체 페이지 및 진행 바를 확인하고, 특정 페이지로 이동하거나 설정한 바로가기 및 빠른 제어를 실행할 수 있습니다.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143233" src="https://github.com/user-attachments/assets/b9be1ccd-bd14-4c20-b343-50ea5a1b2521" /></p>
+  <p><strong>12 — 읽기 세션 제어 화면 (v3.6.5)</strong></p>
+  <p>KOReader 읽기 세션 중 캡처된 화면(<code>143233</code>)으로, 독서 중 빠른 제어 동작을 보여줍니다.</p>
+</td>
+</tr>
+</table>
 ## v3.5.66 스크린샷 및 사용 가이드
 
 ReadQuest는 KOReader 안에 서재 관리 및 독서 추적 공간을 제공합니다. 책 탐색과 정리, 독서 목록 작성 외에도 독자 프로필, 완독 도서 수에 따른 등급, 업적, 활동 캘린더, 독서 보고서, 목표 및 주간 챌린지를 제공합니다.
