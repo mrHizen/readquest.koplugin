@@ -41,7 +41,108 @@ ReadQuest 3.5.xx は、従来の ReadQuest を大幅に再設計したバージ�
 ---
 
 <a id="screenshots-and-user-guide--v3566"></a>
+## v3.6.5 の新機能（v3.5.73 との比較）
 
+ReadQuest **v3.6.5** では、新しい Coverflow ライブラリ表示の追加、クイックコントロール・ホーム＆ナビゲーション・統計データソースのカスタマイズ強化、30日間の読書意欲ゲージを備えたリーダープロフィール、さらに分かりやすくなった週間読書目標画面が導入されています。
+
+| 項目 | v3.5.73 | v3.6.5 |
+|---|---|---|
+| **ライブラリ表示モード** | グリッド表示とリスト表示 | 下部サムネイルバーとクイック開くボタン付きの **Coverflow / カルーセル表示** を追加 |
+| **上部ステータスヘッダー** | 基本的なタイトルバー | 現在時刻・日付・バッテリー残量・**クイックコントロール**ボタン・タップで開く**ランクバッジ**を表示 |
+| **ライブラリサイドバー** | タグ、著者、シリーズ、ステータス、コレクション | ルートフォルダへ直接アクセスできる **Home folder...** ショートカットを追加 |
+| **リーダープロフィール** | ランク、Top 5 書籍、クイック統計 | **直近30日間の読書意欲（Reading Enthusiasm）** ゲージ（0〜100）を追加 |
+| **書籍詳細** | 書籍情報と基本操作 | **KOReader 読書ステータス**（*読書中、保留、完了、リセット*）の直接切替や、*お気に入り、TBR、再読、コレクション、非表示、ファイル削除*に対応 |
+| **週間読書目標** | 週間ページ数のシンプルな表示 | 4つの週間目標カード（*継続ページ、コツコツ読書、ライブラリ探検家、毎日の習慣*）を追加 |
+| **統計データソース** | 固定または自動の形式フィルタ | **KOReader 対応の全55ファイル形式**から細かく選択可能（*電子書籍*、*PDF・固定レイアウト・コミック* など） |
+| **クイックコントロール＆ナビゲーション** | 固定システム切替と基本ショートカット | クイックコントロールに **+ プラグイン**、ナビゲーションに **+ KOReader プラグインショートカット** を追加し、名称・アイコン・ラベル表示も調整可能 |
+
+---
+
+## スクリーンショットとユーザーガイド — v3.6.5
+
+> **スクリーンショットについて：** 以下の画面は KOReader 上の ReadQuest **v3.6.5** で撮影しています。レイアウトや項目名は今後のアップデートで変更される場合があります。
+
+### ライブラリ、リーダープロフィール、書籍詳細
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143005" src="https://github.com/user-attachments/assets/5d9a5ab9-3c4e-42a1-a304-d330b9794f54" /></p>
+  <p><strong>01 — サイドバー付き Coverflow 表示と選択中の本パネル</strong></p>
+  <p>グリッド／リストに加え、<strong>ブックコレクション</strong>に <strong>Coverflow / カルーセル</strong> 表示が追加されました。上部には時刻・日付・バッテリー・<strong>クイックコントロール</strong>・タップ可能な<strong>ランクバッジ</strong>（<code>LV 2 · Apprentice reader</code>）を表示し、左サイドバーに <strong>Home folder</strong>、左下パネルに選択中の本と操作ボタン（<strong>開く、お気に入り、TBR、編集、非表示</strong>）を配置しています。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143011" src="https://github.com/user-attachments/assets/18d5d33b-6e3b-4578-8505-3735def0d4ea" /></p>
+  <p><strong>02 — 全幅 Coverflow 表示</strong></p>
+  <p>サイドバーを折りたたむと Coverflow 表示が画面幅いっぱいに広がります。左右の矢印や下部のサムネイルバーで大きな表紙を閲覧し、進捗バッジや位置表示（<code>1/111</code>）を確認して <strong>OPEN</strong> ボタンからすぐ開けます。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143020" src="https://github.com/user-attachments/assets/4c4507ff-a1a2-43fb-98bf-4da2d0d16eee" /></p>
+  <p><strong>03 — リーダープロフィールと読書意欲ゲージ</strong></p>
+  <p><strong>リーダープロフィール</strong>では現在のランクと次のランクまでの進捗（<code>Rank 2 · Apprentice reader</code>、<code>9 / 15 books</code>）、到達レベル、完了冊数、読書時間、<strong>読んだ本 Top 5</strong>、<strong>クイック統計</strong>を確認できます。v3.6.5 では<strong>直近30日間の読書意欲</strong>ゲージ（<code>0–100</code>）と<strong>プロフィール共有</strong>ボタンが追加されました。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143044" src="https://github.com/user-attachments/assets/d9e1b948-2c7d-4c56-9df4-b4d28c70be7d" /></p>
+  <p><strong>04 — Coverflow 表示での Home folder フィルタ</strong></p>
+  <p>左サイドバーの <strong>Home folder...</strong> を選ぶと、設定したホームフォルダ内の書籍に絞り込みつつ、検索・並び替え・表示切替・選択中パネルをそのまま利用できます。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143049" src="https://github.com/user-attachments/assets/05bc9eec-32b0-4132-879f-66770ffb16dd" /></p>
+  <p><strong>05 — 書籍詳細と KOReader 読書ステータス</strong></p>
+  <p><strong>書籍詳細</strong>画面には表紙、タイトル、著者、読書情報（ページ数、読了率、時間、開始日・完了日・最終閲覧日、ファイルサイズ）、説明が表示されます。下部ボタンから <strong>KOReader 読書ステータス</strong>（<em>読書中、保留、完了、リセット</em>）の変更や、<strong>お気に入り、TBR、再読、コレクション、非表示、ファイル削除</strong>を行えます。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143100" src="https://github.com/user-attachments/assets/1a9978bc-d537-4151-ab08-f4e304beee4c" /></p>
+  <p><strong>06 — クイックコントロールのカスタマイズ</strong></p>
+  <p>読書パネルに表示するボタンを設定し、<strong>+ Plugin</strong> から有効な KOReader プラグインのトップレベル操作を追加できます。ラベル表示の切替による大きなアイコン表示、<strong>明るさスライダー</strong>や<strong>暖色ライトスライダー</strong>の切替、並び替え・編集・削除にも対応しています。</p>
+</td>
+</tr>
+</table>
+
+### ナビゲーション、週間読書目標、統計データソース、リーダードロワー
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143107" src="https://github.com/user-attachments/assets/7bc649f8-9f90-4ca7-a315-5730776656be" /></p>
+  <p><strong>07 — ホーム＆ナビゲーションショートカット</strong></p>
+  <p><strong>起動時に ReadQuest を開く</strong>や<strong>ナビゲーションラベルを表示</strong>を切り替えられるほか、<strong>+ KOReader プラグインショートカットを追加</strong>から外部プラグイン（<em>News</em> や <em>Z-library</em> など）を下部ナビゲーションバーに固定し、アイコン・ラベル変更や削除を行えます。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143122" src="https://github.com/user-attachments/assets/12ab5fac-91fe-456c-b5b7-3e2c4ec69c6c" /></p>
+  <p><strong>08 — 週間読書目標と週間目標カード</strong></p>
+  <p>週を切り替えて<strong>今週のページ数</strong>、<strong>読書日数</strong>、<strong>記録時間</strong>を確認でき、4つの<strong>週間読書目標（Weekly Reading Objectives）</strong>カード（<em>Pages of Perseverance</em>、<em>Steady Scholar</em>、<em>Library Explorer</em>、<em>Daily Discipline</em>）で達成状況を把握できます。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143131" src="https://github.com/user-attachments/assets/4d4c674a-6c6d-4d0e-aa23-8ecad4c2c723" /></p>
+  <p><strong>09 — 統計データソース：電子書籍形式</strong></p>
+  <p>リーダーレベル・アワード・読書タイムラインに反映するファイル形式を選択するか、<strong>KOReader 対応の全形式</strong>を有効化できます（図は <code>36 of 55 formats selected</code>）。1/7 ページでは <code>.AZW</code>、<code>.EPUB</code>、<code>.EPUB3</code>、<code>.FB2</code>、<code>.MOBI</code>、<code>.PDB</code>、<code>.PRC</code> などの電子書籍形式を設定できます。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143133" src="https://github.com/user-attachments/assets/10738620-bd8e-4237-bb60-2686674f1bda" /></p>
+  <p><strong>10 — 統計データソース：PDF・固定レイアウト・コミック</strong></p>
+  <p>2/7 ページでは <strong>PDF・固定レイアウト・コミック</strong> 向けに <code>.CBR</code>、<code>.CBT</code>、<code>.CBZ</code>、<code>.DJV</code>、<code>.DJVU</code>、<code>.PDF</code>、<code>.XPS</code> を選択でき、マンガやコミック、固定レイアウト文書を統計に含めるか除外するかを設定できます。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_Reader_Drawer_Binh pháp Tôn Tử và hơn 200 trận đánh nổi tiếng trong lịch sử Trung Quốc - Ngô Như Tung EPUB_p276_2026-12-02_143216" src="https://github.com/user-attachments/assets/babca7ef-ab82-445d-80da-c9b9811a1568" /></p>
+  <p><strong>11 — 読書中の ReadQuest リーダードロワー</strong></p>
+  <p>KOReader で読書中にドロワーを開くと、表紙・タイトル・著者・現在ページ/総ページ数・進捗バーの確認、ページジャンプ、設定済みショートカットやクイックコントロールの実行が可能です。</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143233" src="https://github.com/user-attachments/assets/b9be1ccd-bd14-4c20-b343-50ea5a1b2521" /></p>
+  <p><strong>12 — 読書セッション中のコントロール画面（v3.6.5）</strong></p>
+  <p>KOReader での読書セッション中に撮影された画面（<code>143233</code>）で、読書中のクイック操作の様子を示しています。</p>
+</td>
+</tr>
+</table>
 ## v3.5.66 スクリーンショットと使い方
 
 ReadQuest は KOReader 内に、ライブラリ管理と読書記録のためのワークスペースを追加します。書籍の閲覧・整理や読書リストの作成に加え、読者プロフィール、読了冊数に応じたランク、実績、アクティビティカレンダー、読書レポート、目標、週間チャレンジを利用できます。
