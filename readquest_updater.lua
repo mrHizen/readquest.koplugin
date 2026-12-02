@@ -30,7 +30,30 @@ local function tr(plugin, key, ...)
 end
 
 local function notify(plugin, message, timeout)
-    UIManager:show(InfoMessage:new{ text = message, timeout = timeout or 4 })
+    -- Keep updater feedback on KOReader's native widgets. The updater can run
+    -- while ReadQuest Home is active; using the full-screen custom Canvas modal
+    -- here adds an unnecessary redraw layer on e-ink devices.
+    UIManager:show(InfoMessage:new{ text = tostring(message or ""), timeout = timeout or 4 })
+end
+
+local function confirm(plugin, message, yes_label, no_label, on_yes, title)
+    -- Updating is a critical filesystem operation. Use KOReader's native
+    -- ConfirmBox rather than the custom ReadQuest Canvas dialog so the update
+    -- flow does not depend on a full-screen custom modal or its hit-testing.
+    local prompt = tostring(message or "")
+    if title and title ~= "" then
+        prompt = tostring(title) .. "\n\n" .. prompt
+    end
+    UIManager:show(ConfirmBox:new{
+        text = prompt,
+        ok_text = yes_label,
+        cancel_text = no_label,
+        ok_callback = function()
+            if type(on_yes) == "function" then
+                UIManager:nextTick(on_yes)
+            end
+        end,
+    })
 end
 
 local function parseVersion(version)
@@ -231,6 +254,7 @@ local ALLOWED_FILES = {
     ["readquest_icons.lua"] = true,
     ["readquest_ui.lua"] = true,
     ["readquest_updater.lua"] = true,
+    ["icon_pack_LICENSES.txt"] = true,
 }
 
 local REQUIRED_FILES = {
@@ -305,83 +329,221 @@ local function getArchiveURL(release)
     return fallback or release.zipball_url
 end
 
-local function installArchive(plugin, release, zip_url)
-    if busy then return end
-    busy = true
-    local function fail(message)
+-- Run network and archive work outside KOReader's UI process. The old updater
+-- performed socket/http requests directly from UIManager:scheduleIn callbacks;
+-- a slow GitHub response could therefore stop the entire input/render loop.
+local function runBackgroundTask(plugin, progress_text, task, on_result)
+    local ok_trapper, Trapper = pcall(require, "ui/trapper")
+    if not ok_trapper or type(Trapper) ~= "table"
+        or type(Trapper.wrap) ~= "function"
+        or type(Trapper.dismissableRunInSubprocess) ~= "function" then
         busy = false
-        notify(plugin, tr(plugin, "update_failed", tostring(message)), 6)
+        notify(plugin, tr(plugin, "update_worker_unavailable"), 7)
+        return false
     end
 
-    local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
-    if not ok_lfs then
-        fail(lfs)
-        return
+    local function deliver(completed, result, task_error)
+        -- All UI updates and directory swaps are deferred until after the
+        -- Trapper coroutine has finished. This avoids re-entering the widget
+        -- stack from inside Trapper's wrapped coroutine on some KOReader builds.
+        UIManager:nextTick(function()
+            busy = false
+            if task_error then
+                notify(plugin, tr(plugin, "update_failed", tostring(task_error)), 7)
+                return
+            end
+            if not completed then
+                notify(plugin, tr(plugin, "update_cancelled"), 4)
+                return
+            end
+            local ok, err = xpcall(function()
+                on_result(result)
+            end, debug.traceback)
+            if not ok then
+                notify(plugin, tr(plugin, "update_failed", tostring(err)), 7)
+            end
+        end)
     end
+
+    local function job()
+        -- Keep the subprocess wait inside this Trapper coroutine. LuaJIT's
+        -- resumable VM supports yielding across xpcall; the result handler is
+        -- deliberately deferred until after this coroutine has returned.
+        local ok, completed, result = xpcall(function()
+            return Trapper:dismissableRunInSubprocess(task, progress_text)
+        end, debug.traceback)
+        if not ok then
+            deliver(false, nil, completed)
+            return
+        end
+        deliver(completed, result, nil)
+    end
+
+    -- Trapper:wrap must be the last action in this event callback because it
+    -- suspends the coroutine while the subprocess runs. The actual completion
+    -- handler is scheduled for a later UI tick by deliver().
+    local started, start_err = Trapper:wrap(job)
+    if not started then
+        busy = false
+        notify(plugin, tr(plugin, "update_failed", tostring(start_err or "Cannot start update worker")), 7)
+        return false
+    end
+    return true
+end
+
+local function makeReleaseCheckTask()
+    return function()
+        local task_ok, result = xpcall(function()
+            local release, release_err = getLatestRelease()
+            if not release then
+                return { ok = false, error = tostring(release_err or "GitHub did not return a release") }
+            end
+            if release.draft or release.prerelease or type(release.tag_name) ~= "string" then
+                return { ok = true, status = "none" }
+            end
+
+            local version, version_err = getReleaseVersion(release)
+            if not version or not parseVersion(version) then
+                return {
+                    ok = true,
+                    status = "unversioned",
+                    tag = tostring(release.tag_name or "?"),
+                    error = tostring(version_err or "unknown"),
+                }
+            end
+
+            -- Return only plain Lua values through Trapper's subprocess pipe.
+            local safe_release = {
+                id = tonumber(release.id) or 0,
+                tag_name = tostring(release.tag_name or ""),
+                name = tostring(release.name or ""),
+                body = tostring(release.body or ""),
+                zipball_url = tostring(release.zipball_url or ""),
+                assets = {},
+            }
+            for _, asset in ipairs(release.assets or {}) do
+                if type(asset) == "table" then
+                    safe_release.assets[#safe_release.assets + 1] = {
+                        name = tostring(asset.name or ""),
+                        browser_download_url = tostring(asset.browser_download_url or ""),
+                    }
+                end
+            end
+            return { ok = true, status = "release", release = safe_release, version = version }
+        end, debug.traceback)
+        if not task_ok then
+            return { ok = false, error = tostring(result) }
+        end
+        return result
+    end
+end
+
+local function makePrepareInstallTask(release, zip_url, expected_version, paths)
+    -- This function runs in a forked child process. It must not use UIManager,
+    -- KOReader device services, or mutate the active plugin directory.
+    return function()
+        local task_ok, result = xpcall(function()
+            local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
+            if not ok_lfs then return { ok = false, error = tostring(lfs) } end
+
+            local ok, err = makeDir(paths.cache_dir, lfs)
+            if not ok then return { ok = false, error = tostring(err) } end
+
+            -- Clean stale staging files left by an interrupted/cancelled attempt.
+            local cleaned, clean_err = removeTree(paths.stage_dir, lfs)
+            if not cleaned then return { ok = false, error = tostring(clean_err) } end
+            cleaned, clean_err = removeTree(paths.backup_dir, lfs)
+            if not cleaned then return { ok = false, error = tostring(clean_err) } end
+            ok, err = makeDir(paths.stage_dir, lfs)
+            if not ok then return { ok = false, error = tostring(err) } end
+
+            local downloaded, download_err = download(zip_url, paths.zip_path)
+            if not downloaded then
+                removeTree(paths.stage_dir, lfs)
+                return { ok = false, error = tostring(download_err) }
+            end
+
+            local extracted, extract_err = extractToStage(paths.zip_path, paths.stage_dir)
+            pcall(os.remove, paths.zip_path)
+            if not extracted then
+                removeTree(paths.stage_dir, lfs)
+                return { ok = false, error = tostring(extract_err) }
+            end
+
+            -- Validate the archive's own version; never trust the release tag alone.
+            local package_version = readPluginVersion(paths.stage_dir)
+            if not package_version then
+                removeTree(paths.stage_dir, lfs)
+                return { ok = false, error = "Cannot read version from downloaded plugin ZIP" }
+            end
+            if not isNewer(package_version, Core.VERSION) then
+                removeTree(paths.stage_dir, lfs)
+                return {
+                    ok = false,
+                    error = "Downloaded ZIP version " .. package_version
+                        .. " is not newer than installed " .. tostring(Core.VERSION),
+                }
+            end
+            if expected_version and parseVersion(expected_version) then
+                local a, b = parseVersion(package_version), parseVersion(expected_version)
+                local same = a and b and #a == #b
+                if same then
+                    for i = 1, #a do
+                        if a[i] ~= b[i] then same = false; break end
+                    end
+                end
+                if not same then
+                    removeTree(paths.stage_dir, lfs)
+                    return {
+                        ok = false,
+                        error = "Release version " .. tostring(expected_version)
+                            .. " does not match ZIP version " .. tostring(package_version),
+                    }
+                end
+            end
+
+            return { ok = true, package_version = package_version }
+        end, debug.traceback)
+        if not task_ok then
+            return { ok = false, error = tostring(result) }
+        end
+        return result
+    end
+end
+
+local function installArchive(plugin, release, zip_url, expected_version)
+    if busy then return end
+    busy = true
 
     local cache_dir = DataStorage:getSettingsDir() .. "/readquest_update"
     local stage_dir = PLUGIN_DIR .. ".update-stage"
     local backup_dir = PLUGIN_DIR .. ".update-backup"
     local zip_path = cache_dir .. "/readquest-update.zip"
+    local paths = {
+        cache_dir = cache_dir,
+        stage_dir = stage_dir,
+        backup_dir = backup_dir,
+        zip_path = zip_path,
+    }
 
-    local ok, err = makeDir(cache_dir, lfs)
-    if not ok then
-        fail(err)
-        return
-    end
-    local clean_stage, clean_stage_err = removeTree(stage_dir, lfs)
-    if not clean_stage then
-        fail(clean_stage_err)
-        return
-    end
-    local clean_backup, clean_backup_err = removeTree(backup_dir, lfs)
-    if not clean_backup then
-        fail(clean_backup_err)
-        return
-    end
-    ok, err = makeDir(stage_dir, lfs)
-    if not ok then
-        fail(err)
-        return
-    end
-
-    notify(plugin, tr(plugin, "update_downloading"), 2)
-    UIManager:scheduleIn(0.1, function()
-        local downloaded, dl_err = download(zip_url, zip_path)
-        if not downloaded then
-            removeTree(stage_dir, lfs)
-            fail(dl_err)
+    local task = makePrepareInstallTask(release, zip_url, expected_version, paths)
+    runBackgroundTask(plugin, tr(plugin, "update_downloading"), task, function(result)
+        if type(result) ~= "table" or not result.ok then
+            notify(plugin, tr(plugin, "update_failed", tostring(result and result.error or "Unknown update error")), 7)
             return
         end
 
-        local extracted, extract_err = extractToStage(zip_path, stage_dir)
-        pcall(os.remove, zip_path)
-        if not extracted then
-            removeTree(stage_dir, lfs)
-            fail(extract_err)
+        -- Keep the final directory swap in the parent process. Renames are
+        -- short filesystem operations; the network transfer and ZIP extraction
+        -- have already completed in the subprocess.
+        local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
+        if not ok_lfs then
+            notify(plugin, tr(plugin, "update_failed", tostring(lfs)), 7)
             return
         end
-
-        -- Validate the version inside the downloaded ZIP as well as the Release
-        -- metadata. This prevents a stale/mislabelled asset from downgrading the
-        -- installed plugin even when the GitHub tag itself looks newer.
-        local package_version = readPluginVersion(stage_dir)
-        if not package_version then
-            removeTree(stage_dir, lfs)
-            fail("Cannot read version from downloaded plugin ZIP")
-            return
-        end
-        if not isNewer(package_version, Core.VERSION) then
-            removeTree(stage_dir, lfs)
-            fail("Downloaded ZIP version " .. package_version .. " is not newer than installed " .. tostring(Core.VERSION))
-            return
-        end
-
-        -- Atomic directory swap: keep the old plugin until the staged copy is valid.
         local moved_old, move_err = os.rename(PLUGIN_DIR, backup_dir)
         if not moved_old then
-            removeTree(stage_dir, lfs)
-            fail(move_err or "Cannot back up current plugin")
+            notify(plugin, tr(plugin, "update_failed", tostring(move_err or "Cannot back up current plugin")), 7)
             return
         end
         local moved_new, install_err = os.rename(stage_dir, PLUGIN_DIR)
@@ -390,11 +552,15 @@ local function installArchive(plugin, release, zip_url)
             removeTree(stage_dir, lfs)
             local detail = tostring(install_err or "Cannot activate update")
             if not restored then detail = detail .. "; rollback failed: " .. tostring(restore_err) end
-            fail(detail)
+            notify(plugin, tr(plugin, "update_failed", detail), 7)
             return
         end
 
-        removeTree(backup_dir, lfs)
+        -- Keep the previous plugin directory as a recovery copy until the next
+        -- updater run. Removing it while KOReader is still executing code that
+        -- was loaded from that directory is unnecessary and can be problematic
+        -- on some Android/e-ink filesystems. The next update cleans this folder
+        -- before preparing another package.
         if plugin and plugin.state then
             plugin.state.update = {
                 release_id = release.id,
@@ -405,13 +571,11 @@ local function installArchive(plugin, release, zip_url)
             if plugin.save then pcall(plugin.save, plugin) end
         end
 
-        busy = false
-        local version = tostring(release.tag_name or release.name or "")
-        UIManager:show(ConfirmBox:new{
-            text = tr(plugin, "update_success", version),
-            ok_text = tr(plugin, "update_restart"),
-            ok_callback = function() UIManager:restartKOReader() end,
-        })
+        local version = tostring(release.tag_name or release.name or result.package_version or "")
+        local vi = plugin and plugin.lang and plugin:lang() == "vi"
+        confirm(plugin, tr(plugin, "update_success", version), tr(plugin, "update_restart"),
+            vi and "Để sau" or "Not now", function() UIManager:restartKOReader() end,
+            vi and "Cập nhật ReadQuest" or "ReadQuest update")
     end)
 end
 
@@ -432,30 +596,26 @@ function Updater.check(plugin)
     if busy then return end
     if gateOnConnection(plugin, function() Updater.check(plugin) end) then return end
     busy = true
-    notify(plugin, tr(plugin, "update_checking"), 2)
-    UIManager:scheduleIn(0.1, function()
-        local ok, release, err = pcall(getLatestRelease)
-        busy = false
-        if not ok then
-            notify(plugin, tr(plugin, "update_failed", tostring(release)), 6)
+
+    local task = makeReleaseCheckTask()
+    runBackgroundTask(plugin, tr(plugin, "update_checking"), task, function(result)
+        if type(result) ~= "table" or not result.ok then
+            notify(plugin, tr(plugin, "update_failed", tostring(result and result.error or "Invalid update check result")), 7)
             return
         end
-        if not release then
-            notify(plugin, tr(plugin, "update_failed", tostring(err)), 6)
-            return
-        end
-        if release.draft or release.prerelease or type(release.tag_name) ~= "string" then
+        if result.status == "none" then
             notify(plugin, tr(plugin, "update_no_release"), 5)
             return
         end
-
-        local version_call_ok, version, version_err = pcall(getReleaseVersion, release)
-        if not version_call_ok then
-            version_err = version
-            version = nil
+        if result.status == "unversioned" then
+            notify(plugin, tr(plugin, "update_unversioned_release", tostring(result.tag or "?"), tostring(result.error or "unknown")), 7)
+            return
         end
-        if not version or not parseVersion(version) then
-            notify(plugin, tr(plugin, "update_unversioned_release", tostring(release.tag_name or "?"), tostring(version_err or "unknown")), 7)
+
+        local release = result.release
+        local version = result.version
+        if type(release) ~= "table" or not version or not parseVersion(version) then
+            notify(plugin, tr(plugin, "update_failed", "Invalid release metadata"), 7)
             return
         end
         if not isNewer(version, Core.VERSION) then
@@ -478,11 +638,11 @@ function Updater.check(plugin)
         notes = notes:gsub("%s+$", "")
         if #notes > 650 then notes = notes:sub(1, 647) .. "…" end
         if notes == "" then notes = tostring(release.name or "") end
-        UIManager:show(ConfirmBox:new{
-            text = tr(plugin, "update_found", version, notes),
-            ok_text = tr(plugin, "update_install"),
-            ok_callback = function() installArchive(plugin, release, zip_url) end,
-        })
+        local vi = plugin and plugin.lang and plugin:lang() == "vi"
+        confirm(plugin, tr(plugin, "update_found", version, notes), tr(plugin, "update_install"),
+            vi and "Để sau" or "Not now", function()
+                installArchive(plugin, release, zip_url, version)
+            end, vi and "Cập nhật ReadQuest" or "ReadQuest update")
     end)
 end
 
