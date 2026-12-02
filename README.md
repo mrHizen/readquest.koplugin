@@ -39,8 +39,110 @@ ReadQuest 3.5.xx is a major redesign of the classic ReadQuest experience. It mov
 - [Archived v3.4.0 RPG documentation](#archived-edition-readquest-v340--rpg-game-rank)
 
 ---
+## What's New in v3.6.5 (Compared to v3.5.73)
 
-## Screenshots and user guide — v3.5.66
+ReadQuest **v3.6.5** refines the ReadQuest UX experience with a new Coverflow library layout, deeper customization for Quick Controls, Home & Navigation shortcuts, and tracked file formats, an upgraded Reader Profile with a 30-day reading enthusiasm gauge, and a unified Weekly Reading Goal dashboard.
+
+| Area | v3.5.73 | v3.6.5 |
+|---|---|---|
+| **Library View Modes** | Grid and List views | Adds **Coverflow / Carousel view** with a bottom thumbnail strip and quick open button |
+| **Top Status Header** | Basic title bar | Displays live clock, date, battery level, a **Quick Controls** shortcut, and a clickable **Rank Badge** |
+| **Library Sidebar** | Tags, Authors, Series, Status, Collections | Adds **Home folder...** shortcut for direct root-folder browsing |
+| **Reader Profile** | Rank, Top 5 books, Quick Stats | Adds a **30-Day Reading Enthusiasm gauge** (0–100 scale from *Low motivation* to *Passionate*) |
+| **Book Details** | Book info and basic actions | Adds explicit **KOReader reading status** toggles (*Currently Reading*, *On hold*, *Finished*, *Reset*) alongside *Like*, *TBR*, *Read again*, *Collections*, *Hide*, and *Delete file* |
+| **Weekly Reading Goal** | Simple weekly page counter | Expanded with 4 structured weekly reading objective cards (*Pages of Perseverance*, *Steady Scholar*, *Library Explorer*, *Daily Discipline*) |
+| **Statistics Data Sources** | Fixed/automatic format filtering | Granular toggle across **55 KOReader-supported file formats** (*E-books*; *PDF, fixed-layout & comics*, etc.) |
+| **Quick Controls & Navigation** | Fixed system toggles & basic shortcuts | Add **+ Plugin** actions in Quick Controls, add **+ Add KOReader plugin shortcut** in Home & Navigation, rename/re-icon shortcuts, and toggle labels |
+
+---
+
+## Screenshots and user guide — v3.6.5
+
+> **Screenshot guide:** The interface images below were captured with ReadQuest **v3.6.5** on KOReader. Layouts and menu labels may change in later versions.
+
+### Book Collection, Reader Profile & Book Details
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143005" src="https://github.com/user-attachments/assets/5d9a5ab9-3c4e-42a1-a304-d330b9794f54" /></p>
+  <p><strong>01 — Coverflow View with Sidebar & Selected Book Panel</strong></p>
+  <p>Alongside Grid and List layouts, <strong>Book Collection</strong> introduces a <strong>Coverflow / Carousel</strong> view. The top header shows the live clock, date, battery level, a <strong>Quick Controls</strong> button, and your clickable <strong>Rank Badge</strong> (<code>LV 2 · Apprentice reader</code>). The left sidebar includes a <strong>Home folder</strong> shortcut, while the lower-left panel displays the selected book and its actions (<strong>Open, Like, TBR, Edit, Hide</strong>).</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143011" src="https://github.com/user-attachments/assets/18d5d33b-6e3b-4578-8505-3735def0d4ea" /></p>
+  <p><strong>02 — Expanded Coverflow View</strong></p>
+  <p>Collapse the sidebar to expand the Coverflow showcase across the screen. Browse large covers with the side arrows or the bottom thumbnail strip, check progress badges and position counters (<code>1/111</code>), and launch books directly with the <strong>OPEN</strong> button.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143020" src="https://github.com/user-attachments/assets/4c4507ff-a1a2-43fb-98bf-4da2d0d16eee" /></p>
+  <p><strong>03 — Reader Profile & Reading Enthusiasm Gauge</strong></p>
+  <p>Open <strong>Reader Profile</strong> to review your current rank and progress toward the next rank (<code>Rank 2 · Apprentice reader</code>, <code>9 / 15 books</code>), levels passed, books completed, reading hours, <strong>My Top 5 Read Books</strong>, and <strong>Quick Stats</strong>. Version 3.6.5 adds a <strong>Reading Enthusiasm (Last 30 Days)</strong> gauge (<code>0–100</code>, from <em>Low motivation</em> to <em>Passionate</em>) and a <strong>Share Reader Profile</strong> button.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143044" src="https://github.com/user-attachments/assets/d9e1b948-2c7d-4c56-9df4-b4d28c70be7d" /></p>
+  <p><strong>04 — Home Folder Filter in Coverflow View</strong></p>
+  <p>Select <strong>Home folder...</strong> in the left sidebar to scope the library view to your configured home folder while keeping search, sorting, layout switches, and the <strong>Selected book</strong> action bar readily accessible.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143049" src="https://github.com/user-attachments/assets/05bc9eec-32b0-4132-879f-66770ffb16dd" /></p>
+  <p><strong>05 — Book Details & KOReader Reading Status</strong></p>
+  <p>The <strong>Book Details</strong> screen shows cover art, title, author, reading information (pages, percentage read, time, started/finished/last-read dates, file size), and description. Action buttons let you set <strong>KOReader reading status</strong> (<em>Currently Reading, On hold, Finished, Reset</em>) or manage <strong>Like, TBR, Read again, Collections, Hide</strong>, and <strong>Delete file</strong>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143100" src="https://github.com/user-attachments/assets/1a9978bc-d537-4151-ab08-f4e304beee4c" /></p>
+  <p><strong>06 — Quick Controls Customization</strong></p>
+  <p>Configure buttons for the reader panel, add top-level actions from active KOReader plugins via <strong>+ Plugin</strong>, toggle <strong>Show quick control labels</strong> for larger icons, enable/disable the <strong>Brightness slider</strong> or <strong>Warm light slider</strong>, and reorder, edit, or remove shortcuts.</p>
+</td>
+</tr>
+</table>
+
+### Navigation, Weekly Reading Goals, Statistics Data Sources & Reader Drawer
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143107" src="https://github.com/user-attachments/assets/7bc649f8-9f90-4ca7-a315-5730776656be" /></p>
+  <p><strong>07 — Home & Navigation Shortcuts</strong></p>
+  <p>Toggle <strong>Open ReadQuest at startup</strong> and <strong>Show navigation labels</strong>, and use <strong>+ Add KOReader plugin shortcut</strong> to pin external plugins (such as <em>News</em> or <em>Z-library</em>) to the bottom navigation bar, complete with icon, label, and removal controls.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143122" src="https://github.com/user-attachments/assets/12ab5fac-91fe-456c-b5b7-3e2c4ec69c6c" /></p>
+  <p><strong>08 — Weekly Reading Goal & Objectives</strong></p>
+  <p>Navigate across weekly ranges to inspect <strong>Pages this week</strong>, <strong>Reading days</strong>, and <strong>Time recorded</strong>, alongside four <strong>Weekly Reading Objectives</strong> cards: <strong>Pages of Perseverance</strong>, <strong>Steady Scholar</strong>, <strong>Library Explorer</strong>, and <strong>Daily Discipline</strong>.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143131" src="https://github.com/user-attachments/assets/4d4c674a-6c6d-4d0e-aa23-8ecad4c2c723" /></p>
+  <p><strong>09 — Statistics Data Sources: E-books</strong></p>
+  <p>Choose which file types count toward Reader level, awards, and reading timeline—or toggle <strong>All KOReader-supported formats</strong> (<code>36 of 55 formats selected</code> shown). Page 1 of 7 lists e-book formats including <code>.AZW</code>, <code>.EPUB</code>, <code>.EPUB3</code>, <code>.FB2</code>, <code>.MOBI</code>, <code>.PDB</code>, and <code>.PRC</code>.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143133" src="https://github.com/user-attachments/assets/10738620-bd8e-4237-bb60-2686674f1bda" /></p>
+  <p><strong>10 — Statistics Data Sources: PDF, Fixed-Layout & Comics</strong></p>
+  <p>Page 2 of 7 covers <strong>PDF, fixed-layout & comics</strong> formats such as <code>.CBR</code>, <code>.CBT</code>, <code>.CBZ</code>, <code>.DJV</code>, <code>.DJVU</code>, <code>.PDF</code>, and <code>.XPS</code>, allowing you to include or exclude manga, comics, and fixed-layout files from your reading statistics.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_Reader_Drawer_Binh pháp Tôn Tử và hơn 200 trận đánh nổi tiếng trong lịch sử Trung Quốc - Ngô Như Tung EPUB_p276_2026-12-02_143216" src="https://github.com/user-attachments/assets/babca7ef-ab82-445d-80da-c9b9811a1568" /></p>
+  <p><strong>11 — ReadQuest Reader Drawer</strong></p>
+  <p>Open the control panel while reading in KOReader to view book cover, title, author, current page/total pages, and progress bar, jump to a specific page, or trigger reader shortcuts and quick controls.</p>
+</td>
+<td width="50%" valign="top">
+  <p align="center"><img width="1072" height="1448" alt="ReadQuest_2026-12-02_143233" src="https://github.com/user-attachments/assets/b9be1ccd-bd14-4c20-b343-50ea5a1b2521" /></p>
+  <p><strong>12 — Reader & Quick Controls View (v3.6.5)</strong></p>
+  <p>Companion view from the reader session (<code>143233</code>) showing in-reader controls and quick actions while reading on KOReader.</p>
+</td>
+</tr>
+</table>
+
+## Screenshots and user guide — v3.5.73
 
 ReadQuest adds a library-management and reading-tracking workspace directly to KOReader. Alongside browsing, organizing, and building a reading list, the plugin provides a reader profile, book-based ranks, achievements, an activity calendar, reading reports, goals, and weekly challenges.
 
