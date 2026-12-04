@@ -1,5 +1,5 @@
 --[[--
-ReadQuest 3.6.11 — Native opening notice removal and deferred ReaderUI work
+ReadQuest 3.6.37 — Focus statistics block shifted left
 ]]
 
 local DataStorage = require("datastorage")
@@ -1655,7 +1655,7 @@ function ReadQuest:getBookCollectionState()
         if type(bc[key]) ~= "table" then bc[key] = {} end
     end
     if bc.view_mode ~= "list" then bc.view_mode = "grid" end
-    if bc.home_style ~= "carousel" and bc.home_style ~= "gallery" then bc.home_style = "classic" end
+    if bc.home_style ~= "carousel" and bc.home_style ~= "gallery" and bc.home_style ~= "tree" and bc.home_style ~= "showcase" and bc.home_style ~= "bookshelf" and bc.home_style ~= "focus" then bc.home_style = "classic" end
     if not bc.sort_by then bc.sort_by = "last_read" end
     return bc
 end

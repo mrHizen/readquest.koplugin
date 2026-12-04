@@ -673,6 +673,19 @@ I.sidebar_show = function(P)
     P:poly({ 56, 39, 68, 50, 56, 61 })
 end
 
+I.expand = function(P)
+    P:line(13, 38, 13, 13, 7); P:line(13, 13, 38, 13, 7)
+    P:line(62, 13, 87, 13, 7); P:line(87, 13, 87, 38, 7)
+    P:line(13, 62, 13, 87, 7); P:line(13, 87, 38, 87, 7)
+    P:line(62, 87, 87, 87, 7); P:line(87, 62, 87, 87, 7)
+end
+I.minimize = function(P)
+    P:line(13, 13, 38, 38, 7); P:line(26, 38, 38, 38, 7); P:line(38, 26, 38, 38, 7)
+    P:line(87, 13, 62, 38, 7); P:line(74, 38, 62, 38, 7); P:line(62, 26, 62, 38, 7)
+    P:line(13, 87, 38, 62, 7); P:line(26, 62, 38, 62, 7); P:line(38, 74, 38, 62, 7)
+    P:line(87, 87, 62, 62, 7); P:line(74, 62, 62, 62, 7); P:line(62, 74, 62, 62, 7)
+end
+
 -- Community/plugin shortcuts. These are intentionally generic vector marks
 -- (not copied brand artwork) so the icon picker can identify common services.
 I.localsend = function(P)

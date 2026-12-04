@@ -1,5 +1,5 @@
 --[[--
-ReadQuest 3.6.11 — Cover-aligned 3D spine and shadow rendering.
+ReadQuest 3.6.37 — Focus statistics block shifted left.
 ]]
 
 local Device = require("device")
@@ -21,6 +21,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local Core = require("readquest_core")
 local I18N = require("readquest_i18n")
+local VNCalendar = require("readquest_vn_calendar")
 local Icons = require("readquest_icons")
 
 local COL = Icons.COL
@@ -29,6 +30,117 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function dp(n) return Screen:scaleBySize(n) end
 local function clamp(v, a, b) return max(a, min(b, v)) end
+
+-- The supplied transparent tree PNG is flattened onto the white Home canvas and
+-- embedded losslessly as an 8-bit grayscale PNG in readquest_tree_art.lua.
+-- Decode it only when Tree Home is first opened and reuse the buffer across
+-- Canvas rebuilds. A second size may be cached for device rotation.
+local TREE_ARTWORK_SOURCE_W, TREE_ARTWORK_SOURCE_H = 716, 915
+local TREE_ARTWORK_CACHE, TREE_ARTWORK_CACHE_ORDER = {}, {}
+local TREE_ARTWORK_DATA, TREE_ARTWORK_LOAD_ATTEMPTED
+local function getTreeArtworkData()
+    if TREE_ARTWORK_LOAD_ATTEMPTED then return TREE_ARTWORK_DATA end
+    TREE_ARTWORK_LOAD_ATTEMPTED = true
+    local ok, data = pcall(require, "readquest_tree_art")
+    if ok and type(data) == "string" and #data > 32
+        and data:sub(1, 8) == "\137PNG\r\n\26\n" then
+        TREE_ARTWORK_DATA = data
+    end
+    return TREE_ARTWORK_DATA
+end
+
+local function getTreeArtworkBuffer(max_w, max_h)
+    local image_data = getTreeArtworkData()
+    if not image_data then return nil end
+    max_w, max_h = max(1, floor(tonumber(max_w) or 1)), max(1, floor(tonumber(max_h) or 1))
+    local scale = math.min(max_w / TREE_ARTWORK_SOURCE_W, max_h / TREE_ARTWORK_SOURCE_H)
+    local target_w = max(1, floor(TREE_ARTWORK_SOURCE_W * scale + 0.5))
+    local target_h = max(1, floor(TREE_ARTWORK_SOURCE_H * scale + 0.5))
+    local cache_key = tostring(target_w) .. "x" .. tostring(target_h)
+    local cached = TREE_ARTWORK_CACHE[cache_key]
+    if cached then return cached.bb, cached.w, cached.h end
+
+    local rendered
+    -- PNG is handled by KOReader's generic image renderer (MuPDF fallback).
+    -- The embedded file is lossless 8-bit grayscale with its original alpha
+    -- composited onto white, so the resulting BlitBuffer has no alpha channel
+    -- and can use the normal fast blit path on every supported framebuffer.
+    local ok, result = pcall(RenderImage.renderImageData, RenderImage,
+        image_data, #image_data, false, target_w, target_h)
+    if ok and result then
+        rendered = result
+    else
+        ok, result = pcall(RenderImage.renderImageDataWithMupdf, RenderImage,
+            image_data, #image_data, target_w, target_h)
+        if ok and result then rendered = result end
+    end
+    if not rendered then return nil end
+
+    local actual_w = tonumber(rendered:getWidth()) or target_w
+    local actual_h = tonumber(rendered:getHeight()) or target_h
+    TREE_ARTWORK_CACHE[cache_key] = { bb = rendered, w = actual_w, h = actual_h }
+    TREE_ARTWORK_CACHE_ORDER[#TREE_ARTWORK_CACHE_ORDER + 1] = cache_key
+    while #TREE_ARTWORK_CACHE_ORDER > 2 do
+        local oldest = table.remove(TREE_ARTWORK_CACHE_ORDER, 1)
+        local old = TREE_ARTWORK_CACHE[oldest]
+        TREE_ARTWORK_CACHE[oldest] = nil
+        if old and old.bb and type(old.bb.free) == "function" then pcall(old.bb.free, old.bb) end
+    end
+    return rendered, actual_w, actual_h
+end
+
+-- Bookshelf Home uses the revised wall-cubby PNG measured for the full
+-- content area below the header and above the bottom navigation. The embedded
+-- grayscale source is flattened onto white and decoded lazily.
+local BOOKSHELF_ARTWORK_SOURCE_W, BOOKSHELF_ARTWORK_SOURCE_H = 1072, 1231
+local BOOKSHELF_ARTWORK_CACHE, BOOKSHELF_ARTWORK_CACHE_ORDER = {}, {}
+local BOOKSHELF_ARTWORK_DATA, BOOKSHELF_ARTWORK_LOAD_ATTEMPTED
+local function getBookshelfArtworkData()
+    if BOOKSHELF_ARTWORK_LOAD_ATTEMPTED then return BOOKSHELF_ARTWORK_DATA end
+    BOOKSHELF_ARTWORK_LOAD_ATTEMPTED = true
+    local ok, data = pcall(require, "readquest_bookshelf_art")
+    if ok and type(data) == "string" and #data > 32
+        and data:sub(1, 8) == "\137PNG\r\n\26\n" then
+        BOOKSHELF_ARTWORK_DATA = data
+    end
+    return BOOKSHELF_ARTWORK_DATA
+end
+
+local function getBookshelfArtworkBuffer(max_w, max_h)
+    local image_data = getBookshelfArtworkData()
+    if not image_data then return nil end
+    max_w, max_h = max(1, floor(tonumber(max_w) or 1)), max(1, floor(tonumber(max_h) or 1))
+    local scale = math.min(max_w / BOOKSHELF_ARTWORK_SOURCE_W, max_h / BOOKSHELF_ARTWORK_SOURCE_H)
+    local target_w = max(1, floor(BOOKSHELF_ARTWORK_SOURCE_W * scale + 0.5))
+    local target_h = max(1, floor(BOOKSHELF_ARTWORK_SOURCE_H * scale + 0.5))
+    local cache_key = tostring(target_w) .. "x" .. tostring(target_h)
+    local cached = BOOKSHELF_ARTWORK_CACHE[cache_key]
+    if cached then return cached.bb, cached.w, cached.h end
+
+    local rendered
+    local ok, result = pcall(RenderImage.renderImageData, RenderImage,
+        image_data, #image_data, false, target_w, target_h)
+    if ok and result then
+        rendered = result
+    else
+        ok, result = pcall(RenderImage.renderImageDataWithMupdf, RenderImage,
+            image_data, #image_data, target_w, target_h)
+        if ok and result then rendered = result end
+    end
+    if not rendered then return nil end
+
+    local actual_w = tonumber(rendered:getWidth()) or target_w
+    local actual_h = tonumber(rendered:getHeight()) or target_h
+    BOOKSHELF_ARTWORK_CACHE[cache_key] = { bb = rendered, w = actual_w, h = actual_h }
+    BOOKSHELF_ARTWORK_CACHE_ORDER[#BOOKSHELF_ARTWORK_CACHE_ORDER + 1] = cache_key
+    while #BOOKSHELF_ARTWORK_CACHE_ORDER > 2 do
+        local oldest = table.remove(BOOKSHELF_ARTWORK_CACHE_ORDER, 1)
+        local old = BOOKSHELF_ARTWORK_CACHE[oldest]
+        BOOKSHELF_ARTWORK_CACHE[oldest] = nil
+        if old and old.bb and type(old.bb.free) == "function" then pcall(old.bb.free, old.bb) end
+    end
+    return rendered, actual_w, actual_h
+end
 
 -- Hardware page keys are exposed by KOReader as normalized PgFwd/PgBack
 -- input groups on devices with physical page buttons. Keep feature detection
@@ -79,6 +191,127 @@ local function measureCanvasTextWidth(text, size, bold)
     local width = measured and tonumber(measured.w) or 0
     if widget.free then pcall(widget.free, widget) end
     return width
+end
+
+-- Fit a label to one visual line using the same font metrics as Canvas:text.
+-- Unicode code points are kept intact, and an ellipsis is included when needed.
+local function fitCanvasSingleLine(text, width, size, bold)
+    text = tostring(text or "")
+    width = max(1, tonumber(width) or 1)
+    if measureCanvasTextWidth(text, size, bold) <= width then return text end
+    local chars = {}
+    for ch in text:gmatch("[\1-\127\194-\244][\128-\191]*") do
+        chars[#chars + 1] = ch
+    end
+    local lo, hi, best = 1, #chars, 0
+    while lo <= hi do
+        local mid = floor((lo + hi) / 2)
+        local candidate = table.concat(chars, "", 1, mid):gsub("%s+$", "") .. "…"
+        if measureCanvasTextWidth(candidate, size, bold) <= width then
+            best = mid
+            lo = mid + 1
+        else
+            hi = mid - 1
+        end
+    end
+    if best <= 0 then return "…" end
+    return table.concat(chars, "", 1, best):gsub("%s+$", "") .. "…"
+end
+
+-- Keep a wrapped title within a fixed number of visual lines. TextBoxWidget is
+-- used only for measurement; the actual paragraph is still drawn by Canvas.
+local function fitTextBoxLines(text, width, size, max_lines, bold)
+    text = tostring(text or "")
+    width = max(1, floor(tonumber(width) or 1))
+    size = tonumber(size) or 16
+    max_lines = max(1, floor(tonumber(max_lines) or 1))
+    local face = Font:getFace(bold and "tfont" or "cfont", size)
+    local function measure_height(value)
+        local widget = TextBoxWidget:new{
+            text = value,
+            face = face,
+            width = width,
+            alignment = "left",
+            fgcolor = COL.k,
+        }
+        local measured = widget:getSize()
+        local height = measured and tonumber(measured.h) or 0
+        if widget.free then pcall(widget.free, widget) end
+        return height
+    end
+    local line_height = measure_height("Ag")
+    if line_height <= 0 or measure_height(text) <= line_height * max_lines then
+        return text
+    end
+    local chars = {}
+    for ch in text:gmatch("[\1-\127\194-\244][\128-\191]*") do
+        chars[#chars + 1] = ch
+    end
+    local lo, hi, best = 1, #chars, 0
+    local max_height = line_height * max_lines
+    while lo <= hi do
+        local mid = floor((lo + hi) / 2)
+        local prefix = table.concat(chars, "", 1, mid):gsub("%s+$", "")
+        local candidate = prefix .. "…"
+        if measure_height(candidate) <= max_height then
+            best = mid
+            lo = mid + 1
+        else
+            hi = mid - 1
+        end
+    end
+    if best <= 0 then return "…" end
+    return table.concat(chars, "", 1, best):gsub("%s+$", "") .. "…"
+end
+
+-- Rotated spine labels are cached independently of each Canvas scene. The
+-- cache is deliberately bounded because titles vary across large libraries.
+local BOOKSHELF_SPINE_LABEL_CACHE, BOOKSHELF_SPINE_LABEL_ORDER = {}, {}
+local function getBookshelfSpineLabel(text, max_length, size, background_name, foreground_name)
+    text = tostring(text or "")
+    max_length = max(8, floor(tonumber(max_length) or 8))
+    size = max(6, floor(tonumber(size) or 8))
+    local cache_key = table.concat({ text, max_length, size, background_name, foreground_name }, "\1")
+    local cached = BOOKSHELF_SPINE_LABEL_CACHE[cache_key]
+    if cached then return cached end
+
+    local widget = TextWidget:new{
+        text = text,
+        face = Font:getFace("cfont", size),
+        fgcolor = COL[foreground_name] or COL.k,
+        max_width = max_length,
+        truncate_with_ellipsis = true,
+    }
+    local measured = widget:getSize()
+    local width = max(1, floor(tonumber(measured and measured.w) or 1))
+    local height = max(1, floor(tonumber(measured and measured.h) or 1))
+    local raw, rotated
+    local ok = pcall(function()
+        raw = BlitBuffer.new(width, height, BlitBuffer.TYPE_BB8)
+        raw:fill(COL[background_name] or COL.l)
+        widget:paintTo(raw, 0, 0)
+        rotated = raw:rotatedCopy(90)
+    end)
+    if raw and type(raw.free) == "function" then pcall(raw.free, raw) end
+    if widget.free then pcall(widget.free, widget) end
+    if not ok or not rotated then return nil end
+
+    BOOKSHELF_SPINE_LABEL_CACHE[cache_key] = rotated
+    BOOKSHELF_SPINE_LABEL_ORDER[#BOOKSHELF_SPINE_LABEL_ORDER + 1] = cache_key
+    while #BOOKSHELF_SPINE_LABEL_ORDER > 64 do
+        local oldest = table.remove(BOOKSHELF_SPINE_LABEL_ORDER, 1)
+        local old = BOOKSHELF_SPINE_LABEL_CACHE[oldest]
+        BOOKSHELF_SPINE_LABEL_CACHE[oldest] = nil
+        if old and type(old.free) == "function" then pcall(old.free, old) end
+    end
+    return rotated
+end
+
+local function bookshelfBookSeed(record, index)
+    local key = tostring(record and (record.book_key or record.title) or index or "")
+    local seed = tonumber(index) or 0
+    for i = 1, #key do seed = (seed * 33 + key:byte(i)) % 2147483647 end
+    return seed
 end
 
 -- Rotate only tiny cached cover copies used by Carousel's angled neighbours.
@@ -521,7 +754,7 @@ local function drawItem(bb, it)
         it.tw:paintTo(bb, it.x, it.y)
     elseif t == "icon" then
         Icons.draw(bb, it.name, it.x, it.y, it.size, it.mono)
-    elseif t == "cover" and it.bb then
+    elseif (t == "cover" or t == "tree_art") and it.bb then
         local bw = it.bb:getWidth()
         local bh = it.bb:getHeight()
         if bw > 0 and bh > 0 then
@@ -562,6 +795,8 @@ function Canvas:resetScene()
     self._quick_controls_overlay_items_start = nil
     self._base_items = nil
     self._base_hits = nil
+    self._rq_book_cover_regions = {}
+    self._rq_last_tap_rect = nil
 end
 
 function Canvas:sliderInteractionAllowed(which)
@@ -1006,6 +1241,61 @@ function Canvas:paintTo(bb)
     end
 end
 
+-- A one-frame visual acknowledgement attached to the tapped book cover.
+-- It is deliberately not a toast/progress dialog: only a small cover region
+-- is refreshed once, then KOReader's existing seamless open path is invoked.
+local BookOpeningFeedback = Canvas:extend{ modal = false, covers_fullscreen = false }
+
+function BookOpeningFeedback:init()
+    local r = self.cover_rect or {}
+    local x = clamp(floor(tonumber(r.x) or 0), 0, Screen:getWidth() - 1)
+    local y = clamp(floor(tonumber(r.y) or 0), 0, Screen:getHeight() - 1)
+    local w = max(1, min(floor(tonumber(r.w) or dp(48)), Screen:getWidth() - x))
+    local h = max(1, min(floor(tonumber(r.h) or dp(60)), Screen:getHeight() - y))
+    self.cover_rect = { x = x, y = y, w = w, h = h }
+    self.W, self.H = Screen:getWidth(), Screen:getHeight()
+    -- Keep a full-screen widget coordinate space so the absolute cover rect
+    -- lines up with the Hub canvas, but request a refresh of this cover region
+    -- only. This avoids a full-screen repaint on e-ink.
+    self.dimen = Geom:new{ x = 0, y = 0, w = self.W, h = self.H }
+    self.refresh_region = Geom:new{ x = x, y = y, w = w, h = h }
+    self:resetScene()
+
+    -- Draw a transparent outline: never paint an opaque white frame over the
+    -- actual cover. A few line primitives are cheaper than rebuilding a cover
+    -- or re-rendering the Home scene.
+    local border = max(1, dp(2))
+    if w >= dp(22) and h >= dp(28) then
+        local left, top = x + dp(1), y + dp(1)
+        local right, bottom = x + w - dp(2), y + h - dp(2)
+        self:line(left, top, right, top, border, "k")
+        self:line(left, bottom, right, bottom, border, "k")
+        self:line(left, top, left, bottom, border, "k")
+        self:line(right, top, right, bottom, border, "k")
+    end
+    local badge_h = min(dp(23), max(dp(16), h - dp(8)))
+    local badge_w = min(dp(49), max(dp(31), w - dp(8)))
+    local bx = x + w - badge_w - dp(4)
+    local by = y + dp(4)
+    if bx < x + dp(2) then bx = x + dp(2) end
+    self:round(bx, by, badge_w, badge_h, dp(5), "k")
+    local icon_size = min(dp(14), max(dp(10), badge_h - dp(5)))
+    self:icon(bx + dp(4), by + (badge_h - icon_size) / 2, icon_size, "book", "w")
+    -- Three static dots read as "opening" without an animation loop, timer,
+    -- popup, progress polling, or repeated E-Ink refreshes.
+    local dot_r = max(1, dp(1))
+    local dot_y = by + floor(badge_h / 2)
+    for i = 0, 2 do
+        self:circle(bx + badge_w - dp(6) - i * dp(4), dot_y, dot_r, "w")
+    end
+end
+
+function BookOpeningFeedback:onTapEmpty()
+    -- Briefly absorb further touches during the two-tick handoff so a rapid
+    -- second tap cannot change the selected cover or queue another open.
+    return true
+end
+
 local UXTransientMessage = Canvas:extend{ modal = false, covers_fullscreen = false }
 
 function UXTransientMessage:init()
@@ -1177,7 +1467,9 @@ function Canvas:onTapScreen(arg, ges)
         for i = #self.hits, 1, -1 do
             local h = self.hits[i]
             if p.x >= h.x and p.x < h.x + h.w and p.y >= h.y and p.y < h.y + h.h then
+                self._rq_last_tap_rect = { x = h.x, y = h.y, w = h.w, h = h.h }
                 local ok, err = pcall(h.fn)
+                self._rq_last_tap_rect = nil
                 if not ok then
                     local current_lang = self.plugin and type(self.plugin.lang) == "function"
                         and self.plugin:lang() or nil
@@ -1305,10 +1597,17 @@ function Hub:handleHardwarePageKey(direction)
 end
 
 function Hub:hardwareSelectBook(direction, jump_to_end)
-    local filtered = self._rq_beta_filtered or self._rq_home_filtered
+    local style = self:bcState().home_style
+    -- Carousel owns a separate indexed result set. Other Home styles must use
+    -- the list produced by the current Book Collection render; never reuse a
+    -- stale Carousel array after switching layouts.
+    local filtered = style == "carousel" and self._rq_beta_filtered
+        or (style == "tree" and self._rq_tree_filtered
+        or (style == "showcase" and self._rq_showcase_filtered
+        or (style == "bookshelf" and self._rq_bookshelf_filtered or self._rq_home_filtered)))
     if type(filtered) ~= "table" or #filtered == 0 then return true end
     local current = nil
-    if self:bcState().home_style == "carousel" then
+    if style == "carousel" then
         current = tonumber(self.bc_beta_index)
     end
     if not current then
@@ -1324,12 +1623,21 @@ function Hub:hardwareSelectBook(direction, jump_to_end)
         target = clamp(current + (direction == "forward" and 1 or -1), 1, #filtered)
     end
     if target == current then return true end
-    if self:bcState().home_style == "carousel" then
+    if style == "carousel" then
         self:bcBetaSelect(filtered, target)
     else
-        self.bc_selected = filtered[target].book_key
+        local record = filtered[target]
+        self.bc_selected = record and record.book_key or nil
         local per_page = max(1, tonumber(self._rq_home_per_page) or 1)
-        self.page = max(1, math.ceil(target / per_page))
+        if style == "tree" or style == "showcase" or style == "bookshelf" then
+            -- Tree anchors four books, Showcase one, and Bookshelf three covers.
+            -- Hardware navigation pages the remaining branch/quick shelf.
+            local anchored_count = style == "showcase" and 1 or (style == "bookshelf" and 3 or 4)
+            local shelf_index = target - min(anchored_count, #filtered)
+            self.page = shelf_index <= 0 and 1 or max(1, math.ceil(shelf_index / per_page))
+        else
+            self.page = max(1, math.ceil(target / per_page))
+        end
         self:refresh("ui")
     end
     return true
@@ -1383,6 +1691,10 @@ function Hub:getHomeGuideSteps()
     local home_style = self:bcState().home_style or "classic"
     local carousel = home_style == "carousel"
     local gallery = home_style == "gallery"
+    local tree = home_style == "tree"
+    local showcase = home_style == "showcase"
+    local bookshelf = home_style == "bookshelf"
+    local focus = home_style == "focus"
     local definitions = {
         { "header", "Home header", "Thanh tiêu đề", "The header keeps the ReadQuest identity, clock and date visible while you browse your library.", "Thanh trên cùng hiển thị ReadQuest, giờ và ngày trong khi bạn duyệt thư viện." },
         { "rank", "Reader level", "Cấp độ độc giả", "Tap the level badge to open Reader Passport, achievements and your reading journey.", "Chạm vào huy hiệu cấp độ để mở Hồ sơ độc giả, danh hiệu và hành trình đọc." },
@@ -1390,24 +1702,45 @@ function Hub:getHomeGuideSteps()
         { "categories", "Book categories", "Danh mục sách", "Switch between All, Favorites, TBR, Read Again and Series. Each tab keeps its own book count.", "Chuyển giữa Tất cả, Yêu thích, TBR, Đọc lại và Bộ sách. Mỗi danh mục hiển thị số lượng riêng." },
         { "sidebar", "Library filters", "Bộ lọc thư viện", "Filter books by genre, author, series, reading status or your custom collections.", "Lọc sách theo thể loại, tác giả, bộ sách, trạng thái đọc hoặc bộ sưu tập tự tạo." },
         { "search", "Search books", "Tìm kiếm sách", "Search the current library view by title, author or available book metadata.", "Tìm trong thư viện hiện tại theo tên sách, tác giả hoặc thông tin sách." },
-        { "layouts", "Sort and layouts", "Sắp xếp và bố cục", "Choose the sort order and switch between Grid, List, Carousel and cover-only Gallery Home.", "Chọn thứ tự sắp xếp và chuyển giữa Lưới, Danh sách, Carousel và Gallery chỉ hiển thị bìa sách." },
+        { "layouts", "Sort and layouts", "Sắp xếp và bố cục", "Choose the sort order and switch between Grid, List, Carousel Home, Gallery Home, Tree Home, Details, Bookshelf and Focus Reading.", "Chọn thứ tự sắp xếp và chuyển giữa Lưới, Danh sách, Carousel Home, Gallery Home, Tree Home, Details, Bookshelf và Đọc siêu tập trung." },
         { "selected_book", "Selected book", "Sách đang chọn", "This panel shows the selected book and its actions: Open, Like, TBR, Edit and Hide.", "Khu vực này hiển thị thông tin sách đang chọn cùng các thao tác Mở, Thích, TBR, Sửa và Ẩn." },
         { "books", "Book display", "Khu vực sách",
-            gallery and "Gallery Home shows twelve covers per page in a 4-column by 3-row layout. Tap a cover to open the book. Use the bottom-left control for filters and the bottom-right arrows to change pages."
-                or (carousel and "Tap a cover to select or open it. In Carousel, the center cover is selected and the angled covers let you browse nearby books."
-                or "Tap a cover or book row to select it, then use Open to start reading."),
-            gallery and "Gallery hiển thị 12 bìa mỗi trang theo bố cục 4 cột × 3 hàng. Chạm bìa để mở sách; dùng nút dưới bên trái để lọc và mũi tên dưới bên phải để chuyển trang."
+            focus and "Focus Reading presents one active or selected title with a framed cover, a progress gauge and a compact reading summary. Tap the cover to continue reading; use Palette to choose another Home style or Back to return to Classic Home."
+                or (bookshelf and "Bookshelf puts the three most recently read covers in the top divided cubby. The two square cubbies show the next books as decorated spines; the long lower cubby mixes covers and spines around the built-in plants. The expand icon hides the Home controls; Palette and Back remain available."
+                or (showcase and "Details features one large cover for the most recently read book. A full Book Information panel fills the space beside it, with reading details, an optional summary and compact book actions. Every other book starts in the quick shelf."
+                or (tree and "Tree Home shows four prominent books first, with the following books arranged on alternating branch shelves. The expand icon hides the Home controls; Palette and Back remain available. Use the bottom controls to filter and browse the shelves."
+                or (gallery and "Gallery Home shows twelve covers per page in a 4-column by 3-row layout. The expand icon opens an immersive 3x3 cover-only view; Palette remains over the covers and Back returns to normal Gallery Home. Swipe or use hardware page keys to browse."
+                or (carousel and "Tap a cover to select or open it. In Carousel Home, the center cover is selected and the angled covers let you browse nearby books."
+                or "Tap a cover or book row to select it, then use Open to start reading."))))),
+            focus and "Đọc siêu tập trung chỉ hiển thị một cuốn đang đọc hoặc đang chọn, với bìa có khung trang trí, vòng tiến độ và bảng thống kê. Chạm bìa để tiếp tục đọc; dùng Palette để chọn giao diện Home khác hoặc nhấn Back để về Classic Home."
+                or (bookshelf and "Bookshelf đặt ba bìa sách vừa mở ở hộc chia ngăn phía trên. Hai hộc vuông bên dưới trưng bày các gáy sách có hoa văn; hộc dài cuối cùng kết hợp bìa và gáy sách, bố trí quanh các chậu cây có sẵn trong artwork. Nút phóng to sẽ ẩn các điều khiển Home; vẫn giữ Palette và phím Back để thoát."
+                or (showcase and "Details đặt một bìa lớn cho cuốn đọc gần nhất. Bên cạnh là bảng Thông tin sách với tiến độ, ngày đọc, mô tả tóm tắt nếu có và các nút thao tác nhanh. Tất cả sách còn lại, bắt đầu từ cuốn thứ hai, nằm trong dãy bìa nhanh."
+                or (tree and "Tree Home hiển thị bốn cuốn nổi bật trước; các sách tiếp theo được sắp trên những kệ cành cây xen kẽ trái/phải. Nút phóng to sẽ ẩn các điều khiển Home; vẫn giữ Palette và phím Back để thoát."
+                or (gallery and "Gallery Home hiển thị 12 bìa mỗi trang theo bố cục 4 cột × 3 hàng. Icon phóng to mở chế độ toàn màn hình 3×3 chỉ có bìa sách; Palette nằm đè trên bìa và phím Back đưa về Gallery Home thường. Vuốt hoặc dùng phím cứng để chuyển trang."
                 or (carousel and "Chạm vào bìa để chọn hoặc mở sách. Ở Carousel, bìa giữa là sách đang chọn và hai bìa nghiêng giúp duyệt sách lân cận."
-                or "Chạm vào bìa hoặc hàng sách để chọn; dùng nút Mở để bắt đầu đọc.") },
-        { "shelf", "Thumbnail shelf", "Dãy bìa nhanh", "The selected book starts this row. Tap another cover to select it, or use the end buttons to jump to the first or last book.", "Cuốn đang chọn nằm đầu dãy. Chạm bìa khác để chọn, hoặc dùng hai nút ở đầu/cuối để nhảy đến sách đầu tiên hay cuối cùng." },
-        { "gallery_menu", "Gallery filters", "Bộ lọc Gallery", "Open the bottom-left control to switch book categories, filter by author, genre, status or collection, search and sort the library, or return to another Home style.", "Mở nút dưới bên trái để đổi danh mục, lọc theo tác giả, thể loại, trạng thái hoặc bộ sưu tập, tìm kiếm, sắp xếp và chuyển về kiểu Home khác." },
-        { "gallery_pager", "Gallery pages", "Chuyển trang Gallery", "Use the arrows at the bottom-right to browse twelve covers at a time.", "Dùng các mũi tên dưới bên phải để duyệt từng trang gồm 12 bìa sách." },
+                or "Chạm vào bìa hoặc hàng sách để chọn; dùng nút Mở để bắt đầu đọc."))))) },
+        { "shelf", bookshelf and "Wall bookshelves" or (showcase and "Quick shelf" or "Thumbnail shelf"), "Dãy bìa nhanh",
+            bookshelf and "The two square wall cubbies show the next books as spines. The long bottom cubby continues the same quick-shelf sequence with a mix of covers and spines arranged around the built-in plants; tap any book to open it."
+                or (showcase and "The quick shelf starts with book two and continues through the rest of the filtered list. Use the bottom arrows to browse more covers; the single featured book stays in place."
+                or "The selected book starts this row. Tap another cover to select it, or use the end buttons to jump to the first or last book."),
+            bookshelf and "Hai hộc vuông trên tường trưng bày các sách tiếp theo bằng gáy sách. Hộc dài phía dưới tiếp tục cùng dãy sách nhanh với cả bìa và gáy sách, được bố trí quanh các chậu cây có sẵn; chạm vào bất kỳ cuốn nào để mở."
+                or (showcase and "Dãy bìa nhanh bắt đầu từ cuốn thứ hai và tiếp tục với toàn bộ sách còn lại trong danh sách lọc. Dùng mũi tên bên dưới để duyệt thêm; chỉ cuốn nổi bật nhất được giữ cố định."
+                or "Cuốn đang chọn nằm đầu dãy. Chạm bìa khác để chọn, hoặc dùng hai nút ở đầu/cuối để nhảy đến sách đầu tiên hay cuối cùng.") },
+        { "gallery_menu", "Library controls", "Điều khiển thư viện", "Open the bottom-left control to switch book categories, filter by author, genre, status or collection, search and sort the library, or return to another Home style.", "Mở nút dưới bên trái để đổi danh mục, lọc theo tác giả, thể loại, trạng thái hoặc bộ sưu tập, tìm kiếm, sắp xếp và chuyển về kiểu Home khác." },
+        { "gallery_pager", bookshelf and "Bookshelf pages" or (tree and "Tree branch shelves" or (showcase and "Quick shelf pages" or "Gallery pages")),
+            bookshelf and "Phân trang kệ sách" or (tree and "Các kệ sách trên cành cây" or (showcase and "Trang dãy bìa nhanh" or "Chuyển trang Gallery")),
+            bookshelf and "Use the bottom-right arrows to browse the next groups of spine books and the mixed lower shelf. The three most recently read covers in the top cubby stay fixed."
+                or (tree and "Use the arrows at the bottom-right to browse the next books on the branch shelves. The four prominent covers remain the most recent books in the current filtered list."
+                or (showcase and "Use the arrows at the bottom-right to browse the quick-shelf covers. The featured book stays fixed." or "Use the arrows at the bottom-right to browse twelve covers at a time.")),
+            bookshelf and "Dùng mũi tên dưới bên phải để duyệt các nhóm gáy sách tiếp theo và dãy sách phối hợp ở hộc dưới. Ba bìa đọc gần nhất trong hộc trên luôn được giữ nguyên."
+                or (tree and "Dùng mũi tên dưới bên phải để duyệt những cuốn tiếp theo trên các kệ cành cây. Bốn bìa lớn vẫn là những sách đầu tiên theo thứ tự hiện tại của bộ lọc."
+                or (showcase and "Dùng mũi tên dưới bên phải để duyệt các bìa tiếp theo. Cuốn nổi bật nhất vẫn được giữ cố định." or "Dùng các mũi tên dưới bên phải để duyệt từng trang gồm 12 bìa sách.")) },
         { "footer", "Home navigation", "Thanh điều hướng", "Use the bottom bar to open Reader Passport, Settings and your configured plugin shortcuts.", "Dùng thanh dưới cùng để mở Hồ sơ độc giả, Cài đặt và các lối tắt plugin đã cấu hình." },
     }
     local steps = {}
     for _, def in ipairs(definitions) do
         local rect = targets[def[1]]
-        if validGuideRect(rect) and (def[1] ~= "shelf" or carousel) then
+        if validGuideRect(rect) and (def[1] ~= "shelf" or carousel or showcase or bookshelf) then
             steps[#steps + 1] = {
                 target = rect,
                 title = self:bcText(def[2], def[3]),
@@ -1675,8 +2008,13 @@ end
 function Hub:rebuild()
     local render_started_at = os.clock()
     self.screen, self.page = normalizeReaderScreen(self.screen, self.page)
+    -- Tree Home contains a detailed grayscale bitmap. Reset this hint on every
+    -- rebuild so hardware dithering is requested only while that artwork is
+    -- actually present; KOReader honors it through UIManager:setDirty().
+    self.dithered = false
     self._rq_home_guide_targets = nil
     self._rq_home_clock_items = nil
+    self._rq_home_fullscreen_status_items = nil
     self:resetScene()
     self:fill(0, 0, self.W, self.H, "w")
     local builder = self["build_" .. tostring(self.screen)] or self.build_home
@@ -1725,6 +2063,10 @@ end
 
 function Hub:go(screen, page, skip_history)
     self:cancelHardwarePageKeyTimer()
+    if screen ~= "book_collection" then
+        self._rq_gallery_fullscreen = nil
+        self._rq_home_fullscreen_style = nil
+    end
     -- A strict screen allowlist prevents old Gamer/RPG shortcuts or saved
     -- navigation entries from reopening removed pages after migration.
     screen, page = normalizeReaderScreen(screen, page)
@@ -1945,6 +2287,10 @@ function Hub:onBack()
         self:finishHomeGuide(true)
         return true
     end
+    if self.screen == "book_collection" and self:getHomeFullscreenStyle() then
+        self:toggleHomeFullscreen(self:getHomeFullscreenStyle())
+        return true
+    end
     self:cancelHardwarePageKeyTimer()
     if self.rank_popup then
         self.rank_popup = nil
@@ -1952,6 +2298,15 @@ function Hub:onBack()
         self._rank_cover_count = nil
         self._rank_cover_extraction_started = nil
         self:refresh("ui")
+        return true
+    end
+    if self.screen == "book_collection" and self:bcState().home_style == "focus" then
+        if self.bc_popup then
+            self.bc_popup = nil
+            self:refresh("ui")
+        else
+            self:bcSetHomeStyle("classic")
+        end
         return true
     end
     -- Back always navigates within ReadQuest while a child screen is open,
@@ -2053,6 +2408,9 @@ function Hub:onSwipeScreen(arg, ges)
 end
 
 function Hub:onSwipeQuickControls()
+    -- Immersive Home layouts deliberately hide their header Quick Controls
+    -- button, but the edge-swipe gesture remains available as the access path.
+    -- Do not swallow the gesture merely because Gallery/Tree/Bookshelf is full-screen.
     self:openQuickControls()
     return true
 end
@@ -2920,18 +3278,105 @@ local BC_LOCALIZED_TEXT = {
     ["Classic Home"] = { fr="Accueil classique", ja="クラシックホーム", zh="经典主页", ko="클래식 홈" },
     ["Carousel Home"] = { fr="Accueil carrousel", ja="カルーセルホーム", zh="轮播主页", ko="캐러셀 홈" },
     ["Gallery Home"] = { fr="Accueil Galerie", ja="ギャラリーホーム", zh="画廊主页", ko="갤러리 홈" },
+    ["Tree Home"] = { fr="Accueil Arbre", ja="ツリーホーム", zh="树形主页", ko="나무 홈" },
+    ["Bookshelf Home"] = { fr="Accueil Bibliothèque", ja="本棚ホーム", zh="墙面书架主页", ko="책장 홈" },
+    ["Focus Reading"] = { fr="Lecture concentrée", ja="集中読書", zh="专注阅读", ko="집중 독서" },
+    ["FOCUS READING"] = { fr="LECTURE CONCENTRÉE", ja="集中読書中", zh="专注阅读中", ko="집중 독서 중" },
+    ["Today"] = { fr="Aujourd’hui", ja="今日", zh="今天", ko="오늘" },
+    ["Remaining"] = { fr="Restant", ja="残り", zh="剩余", ko="남음" },
+    ["Total"] = { fr="Total", ja="合計", zh="总计", ko="전체" },
+    ["Tap the cover to continue reading"] = { fr="Touchez la couverture pour continuer", ja="表紙をタップして読書を続ける", zh="点击封面继续阅读", ko="표지를 눌러 계속 읽으세요" },
+    ["No book is ready for focused reading"] = { fr="Aucun livre n’est prêt pour une lecture concentrée", ja="集中読書できる本がありません", zh="目前没有适合专注阅读的书籍", ko="집중해서 읽을 책이 없습니다" },
+    ["Choose a book in another Home layout, then return to Focus Reading."] = {
+        fr="Choisissez un livre dans une autre présentation, puis revenez à Lecture concentrée.",
+        ja="別のホーム画面で本を選び、集中読書に戻ってください。",
+        zh="请先在其他主页布局中选择一本书，再返回专注阅读。",
+        ko="다른 홈 레이아웃에서 책을 선택한 다음 집중 독서로 돌아오세요.",
+    },
+    ["Bookshelf Library"] = { fr="Bibliothèque murale", ja="壁面本棚", zh="墙面书架", ko="벽걸이 책장" },
+    ["Wall bookshelves"] = { fr="Étagères murales", ja="壁の本棚", zh="墙面书架", ko="벽걸이 책장" },
+    ["Bookshelf pages"] = { fr="Pages de la bibliothèque", ja="本棚のページ", zh="书架分页", ko="책장 페이지" },
+    ["Bookshelf artwork could not be loaded"] = { fr="Impossible de charger l’illustration de la bibliothèque", ja="本棚の画像を読み込めませんでした", zh="无法加载书架图像", ko="책장 이미지를 불러오지 못했습니다" },
+    ["Untitled book"] = { fr="Livre sans titre", ja="無題の本", zh="无标题书籍", ko="제목 없는 책" },
+    ["The two square wall cubbies show the next books as spines. The long bottom cubby continues the same quick-shelf sequence with covers and spines arranged around the built-in plants; tap any book to open it."] = {
+        fr="Les deux casiers carrés présentent les livres suivants par leur tranche. Le long casier inférieur poursuit la séquence avec des couvertures et des tranches disposées autour des plantes intégrées ; touchez un livre pour l’ouvrir.",
+        ja="中央の2つの四角い棚には次の本を背表紙で表示します。下の長い棚は、備え付けの植物を囲むように表紙と背表紙を混在させて続きます。本をタップすると開きます。",
+        zh="中间两个方格以书脊展示后续书籍。底部长格围绕内置植物继续混合展示封面和书脊；点击任一本书即可打开。",
+        ko="가운데 두 개의 정사각형 칸에는 다음 책들을 책등으로 표시합니다. 아래 긴 칸은 내장된 화분 주변에 표지와 책등을 섞어 이어집니다. 책을 누르면 열립니다.",
+    },
+    ["Use the bottom-right arrows to browse the next groups of spine books and the mixed lower shelf. The three most recently read covers in the top cubby stay fixed."] = {
+        fr="Utilisez les flèches en bas à droite pour parcourir les groupes de tranches suivants et l’étagère inférieure mixte. Les trois couvertures les plus récentes du casier supérieur restent fixes.",
+        ja="右下の矢印で次の背表紙グループと、表紙・背表紙が混在する下段を閲覧できます。上段の最近読んだ3冊は固定されます。",
+        zh="使用右下角箭头浏览后续书脊组和底部混合书架。顶部格中的最近阅读三本书封面保持固定。",
+        ko="오른쪽 아래 화살표로 다음 책등 그룹과 표지·책등이 섞인 아래 선반을 둘러보세요. 위쪽 칸의 최근 읽은 세 권은 고정됩니다.",
+    },
+    ["Tree Library"] = { fr="Bibliothèque Arbre", ja="ツリーライブラリ", zh="树形书库", ko="나무 서재" },
+    ["Home appearance"] = { fr="Apparence de l’accueil", ja="ホームの外観", zh="主页外观", ko="홈 화면 스타일" },
+    ["Choose Home appearance"] = { fr="Choisir l’apparence de l’accueil", ja="ホームの外観を選択", zh="选择主页外观", ko="홈 화면 스타일 선택" },
+    ["Classic · Grid"] = { fr="Classique · Grille", ja="クラシック · グリッド", zh="经典 · 网格", ko="클래식 · 격자" },
+    ["Classic · List"] = { fr="Classique · Liste", ja="クラシック · リスト", zh="经典 · 列表", ko="클래식 · 목록" },
+    ["Quick shelf pages"] = { fr="Pages de l’étagère rapide", ja="クイック棚のページ", zh="快捷书架分页", ko="빠른 책장 페이지" },
+    ["Use the arrows at the bottom-right to browse the quick-shelf covers. The featured book stays fixed."] = {
+        fr="Utilisez les flèches en bas à droite pour parcourir l’étagère rapide. Le livre vedette reste fixe.",
+        ja="右下の矢印でクイック棚を閲覧できます。注目の本は固定されたままです。",
+        zh="使用右下角箭头浏览快捷书架。精选书籍保持固定。",
+        ko="오른쪽 아래 화살표로 빠른 책장을 둘러보세요. 대표 도서는 고정됩니다.",
+    },
+    ["Showcase Home"] = { fr="Accueil Vitrine", ja="ショーケースホーム", zh="精选书架主页", ko="쇼케이스 홈" },
+    ["Showcase Library"] = { fr="Bibliothèque Vitrine", ja="ショーケースライブラリ", zh="精选图书馆", ko="쇼케이스 서재" },
+    ["Showcase books"] = { fr="Livres à la une", ja="注目の本", zh="精选图书", ko="추천 도서" },
+    ["Featured book"] = { fr="LIVRE À LA UNE", ja="注目の本", zh="精选书籍", ko="추천 도서" },
+    ["Reading progress"] = { fr="Progression de lecture", ja="読書の進捗", zh="阅读进度", ko="읽기 진행률" },
+    ["Quick shelf"] = { fr="Étagère rapide", ja="クイック本棚", zh="快捷书架", ko="빠른 책장" },
+    ["Preparing to open"] = { fr="Ouverture…", ja="開く準備中…", zh="正在打开…", ko="여는 중…" },
+    ["Tree Home shows four prominent books first, with the following books arranged on alternating branch shelves. Use the bottom-left control for filters and the bottom-right arrows to browse the branch shelves."] = {
+        fr="L’accueil Arbre met en avant quatre livres, puis dispose les suivants sur des rayons alternés en branches. Utilisez le bouton en bas à gauche pour filtrer et les flèches en bas à droite pour parcourir les rayons.",
+        ja="ツリーホームでは最初の4冊を大きく表示し、その次の本を左右交互の枝の棚に並べます。左下のボタンで絞り込み、右下の矢印で棚を閲覧します。",
+        zh="树形主页首先突出显示四本书，其后的书籍交替排列在左右树枝书架上。使用左下角按钮筛选，使用右下角箭头浏览树枝书架。",
+        ko="나무 홈은 처음 네 권을 크게 표시하고 다음 책들은 좌우 가지 선반에 번갈아 배치합니다. 왼쪽 아래 버튼으로 필터링하고 오른쪽 아래 화살표로 선반을 탐색하세요.",
+    },
     ["Sort and layouts"] = { fr="Tri et affichages", ja="並べ替えとレイアウト", zh="排序与布局", ko="정렬 및 보기 방식" },
+    ["Choose the sort order and switch between Grid, List, Carousel Home, Gallery Home, Tree Home, Details and Bookshelf."] = {
+        fr="Choisissez l’ordre de tri et passez entre Grille, Liste, Carrousel, Galerie, Arbre, Vitrine et Bibliothèque.",
+        ja="並べ替え順を選び、グリッド、リスト、カルーセル、ギャラリー、ツリー、ショーケース、本棚ホームを切り替えます。",
+        zh="选择排序方式，并在网格、列表、轮播、画廊、树形、精选和墙面书架主页之间切换。",
+        ko="정렬 순서를 선택하고 격자, 목록, 캐러셀, 갤러리, 나무, 쇼케이스 및 책장 홈을 전환합니다.",
+    },
+    ["Bookshelf Home puts the three most recently read covers in the top divided cubby. The two square cubbies show the following books as decorated, varied-width spines; the long lower cubby mixes covers and spines around the built-in plants. Use the bottom controls to filter and page through the shelves."] = {
+        fr="L’accueil Bibliothèque place les trois couvertures les plus récentes dans le casier supérieur divisé. Les deux casiers carrés présentent les livres suivants sous forme de tranches décorées de largeurs variées ; le long casier inférieur mélange couvertures et tranches autour des plantes intégrées. Utilisez les commandes du bas pour filtrer et parcourir les rayons.",
+        ja="本棚ホームでは、最近読んだ3冊の表紙を上部の仕切り付き棚に表示します。中央の2つの四角い棚には幅や装飾の異なる背表紙を並べ、一番下の長い棚には内蔵植物の周囲に表紙と背表紙を混在させます。下部の操作で絞り込みやページ移動ができます。",
+        zh="墙面书架主页在顶部隔层中展示最近阅读的三本书封面。中间两个方格以宽度和装饰各异的书脊展示后续书籍；最下方长格围绕内置植物混合展示封面和书脊。使用底部控件筛选并翻阅书架。",
+        ko="책장 홈의 맨 위 구획에는 최근 읽은 세 권의 표지를 표시합니다. 가운데 두 개의 정사각형 칸에는 너비와 장식이 다양한 책등을 배치하고, 맨 아래 긴 칸에는 내장 화분 주변에 표지와 책등을 함께 배치합니다. 아래쪽 컨트롤로 필터링하고 페이지를 이동합니다.",
+    },
+    ["Choose the sort order and switch between Grid, List, Carousel Home, Gallery Home, Tree Home and Details."] = {
+        fr="Choisissez l’ordre de tri et passez entre Grille, Liste, Carrousel, Galerie, Arbre et accueil Vitrine.",
+        ja="並べ替え順を選び、グリッド、リスト、カルーセル、ギャラリー、ツリーホーム、ショーケースホームを切り替えます。",
+        zh="选择排序方式，并在网格、列表、轮播、画廊、树形主页和精选主页之间切换。",
+        ko="정렬 순서를 선택하고 격자, 목록, 캐러셀, 갤러리, 나무 홈 및 쇼케이스 홈을 전환합니다.",
+    },
+    ["Details features one large cover for the most recently read book. A full Book Information panel fills the space beside it, with reading details, an optional summary and compact book actions. Every other book starts in the quick shelf."] = {
+        fr="L’accueil Vitrine présente une grande couverture pour le livre lu le plus récemment. Un panneau Informations du livre occupe l’espace à côté, avec les données de lecture, un résumé facultatif et des actions rapides. Tous les autres livres apparaissent dans l’étagère rapide.",
+        ja="ショーケースホームでは、最も最近読んだ本を大きく1冊表示します。隣の「本の情報」欄には読書データ、任意のあらすじ、クイック操作を表示します。その他の本はすべてクイック棚に並びます。",
+        zh="精选主页以大封面展示最近阅读的一本书。旁边的图书信息面板显示阅读数据、可选简介和快捷操作。其余所有书籍都从快捷书架开始显示。",
+        ko="쇼케이스 홈은 가장 최근에 읽은 책 한 권을 큰 표지로 보여줍니다. 옆의 도서 정보 패널에는 독서 정보, 선택적 요약 및 빠른 작업이 표시됩니다. 나머지 모든 책은 빠른 책장에 표시됩니다.",
+    },
+    ["The quick shelf starts with book two and continues through the rest of the filtered list. Use the bottom arrows to browse more covers; the single featured book stays in place."] = {
+        fr="L’étagère rapide commence au deuxième livre et contient la suite de la liste filtrée. Utilisez les flèches du bas pour parcourir les couvertures ; le livre vedette reste en place.",
+        ja="クイック棚は2冊目から始まり、フィルター済みリストの残りを表示します。下部の矢印で表紙を閲覧できます。注目の本は固定されます。",
+        zh="快捷书架从第二本书开始，继续显示筛选列表中的其余书籍。使用底部箭头浏览封面；精选书籍保持固定。",
+        ko="빠른 책장은 두 번째 책부터 필터링된 목록의 나머지 책을 표시합니다. 아래 화살표로 표지를 둘러보세요. 대표 도서는 고정됩니다.",
+    },
     ["Choose the sort order and switch between Grid, List and Carousel and cover-only Gallery Home."] = {
         fr="Choisissez l’ordre de tri et passez entre la grille, la liste, le carrousel et l’accueil Galerie sans texte.",
         ja="並べ替え順を選び、グリッド、リスト、カルーセル、表紙のみのギャラリーホームを切り替えます。",
         zh="选择排序方式，并在网格、列表、轮播和仅封面的画廊主页之间切换。",
         ko="정렬 순서를 선택하고 격자, 목록, 캐러셀 및 표지만 표시하는 갤러리 홈을 전환합니다.",
     },
-    ["Gallery Home shows twelve covers per page in a 4-column by 3-row layout. Tap a cover to open the book. Use the bottom-left control for filters and the bottom-right arrows to change pages."] = {
-        fr="L’accueil Galerie affiche douze couvertures par page sur 4 colonnes et 3 rangées. Touchez une couverture pour ouvrir le livre. Utilisez le bouton en bas à gauche pour filtrer et les flèches en bas à droite pour changer de page.",
-        ja="ギャラリーホームでは4列×3行で1ページに12冊を表示します。表紙をタップして本を開きます。左下のボタンで絞り込み、右下の矢印でページを切り替えます。",
-        zh="画廊主页每页以4列×3行显示12本书。点击封面打开书籍。使用左下角按钮筛选，使用右下角箭头翻页。",
-        ko="갤러리 홈은 4열×3행으로 페이지당 12권을 표시합니다. 표지를 눌러 책을 엽니다. 왼쪽 아래 버튼으로 필터링하고 오른쪽 아래 화살표로 페이지를 이동합니다.",
+    ["Gallery Home shows twelve covers per page in a 4-column by 3-row layout. The expand icon opens an immersive 3x3 cover-only view; Palette floats over the covers and Back returns to normal Gallery. Swipe or use hardware page keys to browse."] = {
+        fr="L’accueil Galerie affiche douze couvertures par page sur 4 colonnes et 3 rangées. L’icône d’agrandissement ouvre une vue immersive 3×3 ; Palette flotte sur les couvertures et Retour revient à la galerie normale. Balayez l’écran ou utilisez les touches de page.",
+        ja="ギャラリーホームは通常4列×3行で12冊を表示します。拡大アイコンで表紙だけの3×3全画面表示になり、Paletteは表紙の上に表示されます。戻るキーで通常表示に戻れます。スワイプまたはページキーで移動できます。",
+        zh="Gallery 普通模式每页以4列×3行显示12本书。点击放大图标可进入仅显示封面的3×3沉浸模式；Palette悬浮在封面上，按返回键即可恢复普通模式。可通过滑动或硬件翻页键浏览。",
+        ko="갤러리 홈은 일반 모드에서 4열×3행으로 12권을 표시합니다. 확대 아이콘을 누르면 표지만 보이는 3×3 전체 화면으로 전환되며 Palette는 표지 위에 표시됩니다. 뒤로 가기 키로 일반 모드로 돌아갈 수 있습니다. 스와이프 또는 하드웨어 페이지 키로 이동하세요.",
     },
     ["Gallery hiển thị 12 bìa mỗi trang theo bố cục 4 cột × 3 hàng. Chạm bìa để mở sách; dùng nút dưới bên trái để lọc và mũi tên dưới bên phải để chuyển trang."] = {
         fr="La galerie affiche 12 couvertures par page sur 4 colonnes et 3 rangées. Touchez une couverture pour ouvrir le livre ; utilisez le bouton en bas à gauche pour filtrer et les flèches en bas à droite pour changer de page.",
@@ -3010,6 +3455,7 @@ local BC_LOCALIZED_TEXT = {
         ko="통계 소스가 업데이트되었습니다. 독자 프로필에 선택한 형식이 적용됩니다.",
     },
     ["File format"] = { fr="Format du fichier", ja="ファイル形式", zh="文件格式", ko="파일 형식" },
+    ["Due"] = { fr="Échéance", ja="期限", zh="截止日期", ko="마감일" },
     ["New books"] = { fr="Nouveaux livres", ja="新しい本", zh="新书", ko="새 책" },
     ["Mini corner notification on page turn"] = {
         fr="Mini-notification dans le coin à chaque changement de page",
@@ -3218,6 +3664,10 @@ local BC_LOCALIZED_TEXT = {
     ["Last read"] = { fr="Dernière lecture", ja="最終読書日", zh="上次阅读", ko="마지막으로 읽음" },
     ["File size"] = { fr="Taille du fichier", ja="ファイルサイズ", zh="文件大小", ko="파일 크기" },
     ["Description"] = { fr="Description", ja="説明", zh="简介", ko="설명" },
+    ["Book information"] = { fr="Informations du livre", ja="本の情報", zh="图书信息", ko="도서 정보" },
+    ["Pause"] = { fr="Pause", ja="一時停止", zh="暂停", ko="일시 정지" },
+    ["Reset"] = { fr="Réinitialiser", ja="リセット", zh="重置", ko="초기화" },
+    ["Delete"] = { fr="Supprimer", ja="削除", zh="删除", ko="삭제" },
     ["Tags"] = { fr="Étiquettes", ja="タグ", zh="标签", ko="태그" },
     ["Remove TBR"] = { fr="Retirer de la liste à lire", ja="読書予定から削除", zh="从待读列表移除", ko="읽을 책 목록에서 제거" },
     ["Read again"] = { fr="Relire", ja="再読する", zh="再次阅读", ko="다시 읽기" },
@@ -3356,6 +3806,9 @@ local BC_LOCALIZED_TEXT = {
     ["Portrait"] = { fr="Portrait", ja="縦向き", zh="竖屏", ko="세로" },
     ["Progress"] = { fr="Progression", ja="進捗", zh="阅读进度", ko="진행률" },
     ["Read"] = { fr="Lu", ja="読了", zh="已读", ko="읽음" },
+    ["Start date"] = { fr="Début de lecture", ja="読書開始日", zh="开始阅读", ko="읽기 시작일" },
+    ["Usual reading time"] = { fr="Horaire habituel", ja="よく読む時間帯", zh="常用阅读时段", ko="주로 읽는 시간" },
+    ["Not enough data"] = { fr="Données insuffisantes", ja="データ不足", zh="数据不足", ko="데이터 부족" },
     ["Reader profile reset. KOReader Statistics and book files were not changed."] = { fr="Profil lecteur réinitialisé. Les statistiques KOReader et les fichiers des livres n’ont pas été modifiés.", ja="読者プロフィールをリセットしました。KOReaderの統計と書籍ファイルは変更されていません。", zh="读者档案已重置。KOReader 统计数据和书籍文件均未更改。", ko="독자 프로필을 초기화했습니다. KOReader 통계와 도서 파일은 변경되지 않았습니다." },
     ["Reading Again"] = { fr="À relire", ja="再読", zh="重读", ko="다시 읽기" },
     ["Reading Plan"] = { fr="Plan de lecture", ja="読書プラン", zh="阅读计划", ko="읽기 계획" },
@@ -4524,10 +4977,11 @@ end
 
 function Hub:updateHomeHeaderClock()
     local items = self._rq_home_clock_items
-    if type(items) ~= "table" then return false end
+    local fullscreen_items = self._rq_home_fullscreen_status_items
+    if type(items) ~= "table" and type(fullscreen_items) ~= "table" then return false end
     local dirty_rects = {}
     local function update(item, value)
-        if not item then return end
+        if not item or value == nil then return end
         local x, y = item.origin_x or item.x or 0, item.origin_y or item.y or 0
         local opts = item.opts or {}
         local w = tonumber(opts.boxw) or dp(70)
@@ -4540,9 +4994,15 @@ function Hub:updateHomeHeaderClock()
         end
     end
     local status_time, status_date, battery_percent = getQuickStatus()
-    update(items.time, status_time)
-    update(items.date, status_date)
-    update(items.battery, battery_percent)
+    if type(items) == "table" then
+        update(items.time, status_time)
+        update(items.date, status_date)
+        update(items.battery, battery_percent)
+    end
+    if type(fullscreen_items) == "table" then
+        update(fullscreen_items.time, status_time)
+        update(fullscreen_items.battery, battery_percent or "--%")
+    end
     for _, rect in ipairs(dirty_rects) do
         UIManager:setDirty(self, "ui", rect)
     end
@@ -4729,6 +5189,8 @@ function Hub:bcSelectPopup(value)
                 self:bcOpenSearch()
             elseif target == "sort" then
                 self:bcPopup("sort")
+            elseif target == "style" then
+                self:bcPopup("home_style")
             elseif target == "clear" then
                 self.bc_tab = "collection"
                 self.bc_genre, self.bc_author, self.bc_series = nil, nil, nil
@@ -4738,6 +5200,18 @@ function Hub:bcSelectPopup(value)
             end
         elseif group == "style" then
             self:bcSetHomeStyle(target)
+        else
+            self:refresh("ui")
+        end
+        return
+    elseif kind == "home_style" then
+        if value == "classic_grid" or value == "classic_list" then
+            bc.view_mode = value == "classic_list" and "list" or "grid"
+            self.plugin.dirty = true
+            self.plugin:save()
+            self:bcSetHomeStyle("classic")
+        elseif value == "carousel" or value == "gallery" or value == "tree" or value == "showcase" or value == "bookshelf" or value == "focus" then
+            self:bcSetHomeStyle(value)
         else
             self:refresh("ui")
         end
@@ -4835,9 +5309,20 @@ function Hub:bcShowPopup()
             { "filter:home_folder", self:bcText("Home folder", "Thư mục Home"), "pack_settings_folder_home_outline" },
             { "action:search", self:bcText("Search books", "Tìm sách"), "pack_lookup_search" },
             { "action:sort", self:bcText("Sort books", "Sắp xếp sách"), "pack_settings_sort_variant" },
+            { "action:style", self:bcText("Home appearance", "Giao diện thư viện"), "pack_settings_palette" },
             { "action:clear", self:bcText("Clear filters", "Xóa bộ lọc"), "pack_filter" },
-            { "style:classic", self:bcText("Classic Home", "Giao diện Classic"), "pack_settings_view_grid_outline" },
-            { "style:carousel", self:bcText("Carousel Home", "Giao diện Carousel"), "pack_reader_controls_coverflow" },
+        }
+    elseif kind == "home_style" then
+        title = self:bcText("Choose Home appearance", "Chọn giao diện thư viện")
+        choices = {
+            { "classic_grid", self:bcText("Classic · Grid", "Classic · Dạng lưới"), "pack_settings_view_grid_outline" },
+            { "classic_list", self:bcText("Classic · List", "Classic · Dạng danh sách"), "pack_settings_view_list_outline" },
+            { "carousel", self:bcText("Carousel Home", "Carousel Home"), "pack_reader_controls_coverflow" },
+            { "gallery", self:bcText("Gallery Home", "Gallery Home"), "pack_library_shelves" },
+            { "tree", self:bcText("Tree Home", "Tree Home"), "pack_settings_file_tree" },
+            { "showcase", self:bcText("Details", "Details"), "book" },
+            { "bookshelf", self:bcText("Bookshelf", "Bookshelf"), "pack_library_shelves" },
+            { "focus", self:bcText("Focus Reading", "Đọc siêu tập trung"), "pack_book_open" },
         }
     elseif kind == "sort" then
         title = self:bcText("Sort books", "Sắp xếp sách")
@@ -5173,7 +5658,7 @@ function Hub:bcShowPopup()
     local row_hits = {}
     for i = first, last do
         local value, label = choices[i][1], choices[i][2]
-        local row_icon = kind == "gallery_menu" and choices[i][3] or nil
+        local row_icon = (kind == "gallery_menu" or kind == "home_style") and choices[i][3] or nil
         local row_y = yy
         local active_folder_prefix = "\1RQ_FOLDER:"
         local is_folder_choice = kind == "custom_collection" and type(value) == "string"
@@ -5184,7 +5669,9 @@ function Hub:bcShowPopup()
             gallery_group, gallery_target = tostring(value or ""):match("^([^:]+):(.+)$")
         end
         local active = (kind == "gallery_menu" and gallery_group == "tab" and (self.bc_tab or "collection") == gallery_target)
-            or (kind == "gallery_menu" and gallery_group == "style" and (bc.home_style or "classic") == gallery_target)
+            or (kind == "home_style" and value == "classic_grid" and (bc.home_style or "classic") == "classic" and bc.view_mode ~= "list")
+            or (kind == "home_style" and value == "classic_list" and (bc.home_style or "classic") == "classic" and bc.view_mode == "list")
+            or (kind == "home_style" and value == (bc.home_style or "classic") and value ~= "classic_grid" and value ~= "classic_list")
             or (kind == "sort" and bc.sort_by == value)
             or (kind == "status" and (self.bc_status or "") == value)
             or (kind == "author" and (self.bc_author or "") == value)
@@ -5536,15 +6023,97 @@ end
 
 function Hub:bcOpenBook(path)
     if type(path) ~= "string" or path == "" then return end
+    -- A rapid double tap must remain one open request, not two ReaderUI instances.
+    if self._rq_open_book_pending then return false end
+
+    -- Verify the file before showing feedback. A stale/deleted cover should
+    -- never leave an "opening" mark behind on the e-ink framebuffer.
     local lfs_ok, lfs = pcall(require, "libs/libkoreader-lfs")
     if not lfs_ok or not lfs or type(lfs.attributes) ~= "function" then
-        self:bcNotify(self:bcText("Could not verify this book file.", "Không thể xác minh tệp sách này."))
-        return
+        return self:_bcOpenBookNow(path)
     end
-    local ok_attr, value = pcall(lfs.attributes, path)
-    if not ok_attr or type(value) ~= "table" or value.mode ~= "file" then
-        self:bcNotify(self:bcText("This book file is no longer available on the device.", "Tệp sách này không còn tồn tại trên thiết bị."))
-        return
+    local attr_ok, attr = pcall(lfs.attributes, path)
+    if not attr_ok or type(attr) ~= "table" or attr.mode ~= "file" then
+        return self:_bcOpenBookNow(path)
+    end
+
+    local rect = self._rq_book_cover_regions and self._rq_book_cover_regions[path]
+    rect = rect or self._rq_last_tap_rect
+    local shown_ok, is_shown = pcall(UIManager.isWidgetShown, UIManager, self)
+    if not rect or not shown_ok or not is_shown then
+        return self:_bcOpenBookNow(path, true)
+    end
+
+    self._rq_open_book_pending = true
+    self._rq_open_book_pending_path = path
+    local feedback_ok, feedback = pcall(function()
+        local widget = BookOpeningFeedback:new{ cover_rect = rect }
+        UIManager:show(widget, "ui", widget.refresh_region)
+        return widget
+    end)
+    if not feedback_ok or not feedback then
+        self._rq_open_book_pending = nil
+        self._rq_open_book_pending_path = nil
+        return self:_bcOpenBookNow(path, true)
+    end
+    self._rq_open_feedback_widget = feedback
+
+    local function open_after_feedback_frame()
+        if self._rq_open_book_pending_path ~= path then return end
+        self._rq_open_book_pending = nil
+        self._rq_open_book_pending_path = nil
+        self._rq_open_feedback_widget = nil
+        -- Normally close without a second refresh: the seamless ReaderUI handoff
+        -- immediately replaces the Home framebuffer. Only when the user has
+        -- explicitly enabled the native "ask before opening" preference do a
+        -- small regional repaint, so cancelling that confirmation never leaves
+        -- the temporary opening mark burned into the Home screen.
+        local ask_before_open = G_reader_settings
+            and type(G_reader_settings.isTrue) == "function"
+            and G_reader_settings:isTrue("file_ask_to_open")
+        if ask_before_open then
+            pcall(UIManager.close, UIManager, feedback, "ui", feedback.refresh_region)
+        else
+            pcall(UIManager.close, UIManager, feedback)
+        end
+        local opened, err = pcall(self._bcOpenBookNow, self, path, true)
+        if not opened then
+            self:refresh("ui")
+            self:bcNotify(self:bcText("Could not open this book: ", "Không thể mở sách này: ") .. tostring(err))
+        end
+    end
+
+    -- tickAfterNext deliberately leaves one UI paint/refresh between the tap
+    -- and opening. No timer loop, popup progress, cover decode or full Home rebuild.
+    local scheduled = false
+    if type(UIManager.tickAfterNext) == "function" then
+        scheduled = pcall(UIManager.tickAfterNext, UIManager, open_after_feedback_frame)
+    elseif type(UIManager.nextTick) == "function" then
+        scheduled = pcall(UIManager.nextTick, UIManager, open_after_feedback_frame)
+    end
+    if not scheduled then
+        self._rq_open_book_pending = nil
+        self._rq_open_book_pending_path = nil
+        self._rq_open_feedback_widget = nil
+        pcall(UIManager.close, UIManager, feedback)
+        return self:_bcOpenBookNow(path, true)
+    end
+    return true
+end
+
+function Hub:_bcOpenBookNow(path, preverified)
+    if type(path) ~= "string" or path == "" then return end
+    if not preverified then
+        local lfs_ok, lfs = pcall(require, "libs/libkoreader-lfs")
+        if not lfs_ok or not lfs or type(lfs.attributes) ~= "function" then
+            self:bcNotify(self:bcText("Could not verify this book file.", "Không thể xác minh tệp sách này."))
+            return
+        end
+        local ok_attr, value = pcall(lfs.attributes, path)
+        if not ok_attr or type(value) ~= "table" or value.mode ~= "file" then
+            self:bcNotify(self:bcText("This book file is no longer available on the device.", "Tệp sách này không còn tồn tại trên thiết bị."))
+            return
+        end
     end
     local filemanagerutil = require("apps/filemanager/filemanagerutil")
     local plugin = self.plugin
@@ -5600,6 +6169,9 @@ function Hub:bcOpenBook(path)
         end)
         if not fallback_ok then
             self._rq_parked_for_reader = nil
+            self._rq_open_book_pending = nil
+            self._rq_open_book_pending_path = nil
+            self._rq_open_feedback_widget = nil
             if UIManager._readquest_parked_hub == self then UIManager._readquest_parked_hub = nil end
             if park_home then pcall(self.resumeAfterReader, self) end
             if plugin and type(plugin.notify) == "function" then
@@ -5720,6 +6292,15 @@ local function bcCoverCacheKey(path, w, h, angle, night_mode, file_signature)
         string.format("%.2f", tonumber(angle) or 0), night_mode and "night" or "day" }, "\30")
 end
 
+local function rememberBookCoverRegion(owner, path, x, y, w, h)
+    if type(owner) ~= "table" or type(path) ~= "string" or path == "" then return end
+    owner._rq_book_cover_regions = owner._rq_book_cover_regions or {}
+    owner._rq_book_cover_regions[path] = {
+        x = floor(tonumber(x) or 0), y = floor(tonumber(y) or 0),
+        w = max(1, floor(tonumber(w) or 1)), h = max(1, floor(tonumber(h) or 1)),
+    }
+end
+
 function Hub:bcAddCover(path, x, y, w, h, angle, quiet_placeholder, before_cover_draw)
     local P = self.plugin
     -- A book can be replaced in place without changing its path. Include the
@@ -5739,6 +6320,7 @@ function Hub:bcAddCover(path, x, y, w, h, angle, quiet_placeholder, before_cover
     if cached and cached.bb then
         local draw_x = floor(x + (w - cached.w) / 2)
         local draw_y = floor(y + (h - cached.h) / 2)
+        rememberBookCoverRegion(self, path, draw_x, draw_y, cached.w, cached.h)
         if type(before_cover_draw) == "function" then
             pcall(before_cover_draw, draw_x, draw_y, cached.w, cached.h,
                 cached.base_w or cached.w, cached.base_h or cached.h)
@@ -5783,6 +6365,7 @@ function Hub:bcAddCover(path, x, y, w, h, angle, quiet_placeholder, before_cover
                 local cached_ok = bcCoverCachePut(P, cache_key, scaled, tw, th, base_tw, base_th)
                 local draw_x = floor(x + (w - tw) / 2)
                 local draw_y = floor(y + (h - th) / 2)
+                rememberBookCoverRegion(self, path, draw_x, draw_y, tw, th)
                 if type(before_cover_draw) == "function" then
                     pcall(before_cover_draw, draw_x, draw_y, tw, th, base_tw, base_th)
                 end
@@ -5800,6 +6383,7 @@ function Hub:bcAddCover(path, x, y, w, h, angle, quiet_placeholder, before_cover
     local fallback_title = type(override) == "table" and override.title or saved.title
     fallback_title = (type(fallback_title) == "string" and fallback_title ~= "" and fallback_title)
         or (tostring(path or "?"):match("([^/]+)$") or "?"):gsub("%.[^.]+$", "")
+    rememberBookCoverRegion(self, path, x, y, w, h)
     self:round(x, y, w, h, max(1, floor(dp(2) + 0.5)), "w")
     if quiet_placeholder then
         self:icon(x + (w - dp(28)) / 2, y + (h - dp(28)) / 2, dp(28), "book", "m")
@@ -6370,12 +6954,29 @@ end
 
 function Hub:bcSetHomeStyle(style)
     local bc = self:bcState()
-    if style ~= "carousel" and style ~= "gallery" then style = "classic" end
-    if bc.home_style == style then return end
+    if style ~= "carousel" and style ~= "gallery" and style ~= "tree" and style ~= "showcase" and style ~= "bookshelf" and style ~= "focus" then style = "classic" end
+    if bc.home_style == style then
+        -- Also repaint when the same style is selected from the shared popup,
+        -- so the popup closes immediately instead of waiting for an outside tap.
+        self:refresh("ui")
+        return
+    end
+    if style == "focus" then
+        self._rq_focus_book_key = self.bc_selected or self._rq_focus_book_key
+    else
+        self._rq_focus_book_key = nil
+    end
     bc.home_style = style
+    self._rq_gallery_fullscreen = nil
+    self._rq_home_fullscreen_style = nil
     self.bc_beta_index = nil
+    self._rq_beta_filtered = nil
+    self._rq_tree_filtered = nil
+    self._rq_showcase_filtered = nil
+    self._rq_bookshelf_filtered = nil
     -- Entering Carousel should start at the first item in the active sorted
-    -- result set. Keep Classic's current selected-book behaviour unchanged.
+    -- result set. Tree and Gallery keep their own page presentation, while
+    -- Classic's selected-book behaviour remains unchanged.
     if style == "carousel" then self.bc_selected = nil end
     self.page = 1
     self.plugin.dirty = true
@@ -6447,7 +7048,7 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
     if portrait then
         local title_w = max(dp(92), self.W - dp(288))
         self:text(dp(53), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(27), maxw = title_w })
-        self:text(dp(53), dp(26), self:bcText("Book Collection", "Thư viện sách"), 13, { boxh = dp(22), c = "d", maxw = title_w })
+        self:text(dp(53), dp(26), self:bcText("Carousel Home", "Carousel Home"), 13, { boxh = dp(22), c = "d", maxw = title_w })
         local badge_x, badge_w = self.W - dp(130) - M, dp(130)
         guide_targets.rank = { x = badge_x, y = dp(4), w = badge_w, h = dp(44) }
         local badge_stars = rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)
@@ -6473,13 +7074,13 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
         if badge_x < dp(430) then
             local title_w = max(dp(100), badge_x - dp(66))
             self:text(dp(54), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(25), maxw = title_w })
-            self:text(dp(54), dp(26), self:bcText("Book Collection", "Thư viện sách"), 12, { c = "d", boxh = dp(20), maxw = title_w })
+            self:text(dp(54), dp(26), self:bcText("Carousel Home", "Carousel Home"), 12, { c = "d", boxh = dp(20), maxw = title_w })
             local header_right = badge_x >= dp(420) and (badge_x - dp(43) - dp(7)) or (badge_x - dp(7))
             drawHomeHeaderClock(self, dp(185), dp(9), header_right)
         else
             self:text(dp(54), 0, "ReadQuest", 22, { bold = true, boxh = header_h, maxw = dp(145) })
             self:fill(dp(210), dp(10), 2, dp(34), "k")
-            self:text(dp(230), 0, self:bcText("Book Collection", "Thư viện sách"), 21, { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
+            self:text(dp(230), 0, self:bcText("Carousel Home", "Carousel Home"), 21, { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
             local quick_x = badge_x - dp(43)
             drawHomeHeaderClock(self, dp(405), dp(9), quick_x - dp(7))
         end
@@ -6657,7 +7258,7 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
         end
     end
 
-    -- Toolbar: sidebar, search, sort, Grid, vertical List, and Carousel toggle.
+    -- Toolbar: sidebar, search, sort, and one shared Home appearance chooser.
     local ctl_y, ctl_h = body_y + dp(1), dp(34)
     local side_toggle_w = dp(34)
     guide_targets.toolbar = { x = center_x, y = ctl_y, w = center_w, h = ctl_h }
@@ -6669,11 +7270,12 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
     end)
     local toolbar_x = center_x + side_toggle_w + dp(5)
     local toolbar_w = center_w - side_toggle_w - dp(5)
-    -- Keep the two classic presentation modes beside the Carousel on/off
-    -- control. Quick Controls remain available from the header button.
-    local sort_w, grid_w, list_w, carousel_w, gallery_w = dp(40), dp(32), dp(32), dp(32), dp(32)
-    local control_gaps = dp(30)
-    local search_w = max(dp(70), toolbar_w - sort_w - grid_w - list_w - carousel_w - gallery_w - control_gaps)
+    local compact_toolbar = toolbar_w < dp(344)
+    local sort_w = dp(compact_toolbar and 34 or 40)
+    local style_w = dp(compact_toolbar and 30 or 36)
+    local control_gaps = dp(compact_toolbar and 14 or 18)
+    local search_min_w = dp(compact_toolbar and 58 or 70)
+    local search_w = max(search_min_w, toolbar_w - sort_w - style_w - control_gaps)
     self:frame(toolbar_x, ctl_y, search_w, ctl_h, dp(8), 1, "w", "m")
     self:icon(toolbar_x + dp(8), ctl_y + dp(8), dp(18), "search")
     self:text(toolbar_x + dp(34), ctl_y, (self.bc_search and self.bc_search ~= "") and self.bc_search or self:bcText("Search books...", "Tìm sách..."), 13,
@@ -6682,33 +7284,12 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
     guide_targets.search = { x = toolbar_x, y = ctl_y, w = search_w, h = ctl_h }
     local sort_x = toolbar_x + search_w + dp(5)
     self:button(sort_x, ctl_y, sort_w, ctl_h, "⇅", function() self:bcPopup("sort") end, { size = 18 })
-    local grid_x = sort_x + sort_w + dp(4)
-    self:round(grid_x, ctl_y, grid_w, ctl_h, dp(8), "w")
-    self:frame(grid_x, ctl_y, grid_w, ctl_h, dp(8), 1, "w", "m")
-    self:icon(grid_x + dp(7), ctl_y + dp(8), dp(18), "pack_settings_view_grid_outline")
-    self:hit(grid_x, ctl_y, grid_w, ctl_h, function()
-        bc.view_mode = "grid"
-        self:bcSetHomeStyle("classic")
-    end)
-    local list_x = grid_x + grid_w + dp(4)
-    self:round(list_x, ctl_y, list_w, ctl_h, dp(8), "w")
-    self:frame(list_x, ctl_y, list_w, ctl_h, dp(8), 1, "w", "m")
-    self:icon(list_x + dp(7), ctl_y + dp(8), dp(18), "pack_settings_view_list_outline")
-    self:hit(list_x, ctl_y, list_w, ctl_h, function()
-        bc.view_mode = "list"
-        self:bcSetHomeStyle("classic")
-    end)
-    local carousel_x = list_x + list_w + dp(4)
-    self:round(carousel_x, ctl_y, carousel_w, ctl_h, dp(8), "k")
-    self:frame(carousel_x, ctl_y, carousel_w, ctl_h, dp(8), 1, "k", "k")
-    self:icon(carousel_x + dp(7), ctl_y + dp(8), dp(18), "carousel", "w")
-    self:hit(carousel_x, ctl_y, carousel_w, ctl_h, function() self:bcSetHomeStyle("classic") end)
-    local gallery_x = carousel_x + carousel_w + dp(4)
-    self:round(gallery_x, ctl_y, gallery_w, ctl_h, dp(8), "w")
-    self:frame(gallery_x, ctl_y, gallery_w, ctl_h, dp(8), 1, "w", "m")
-    self:icon(gallery_x + dp(7), ctl_y + dp(8), dp(18), "pack_library_shelves")
-    self:hit(gallery_x, ctl_y, gallery_w, ctl_h, function() self:bcSetHomeStyle("gallery") end)
-    guide_targets.layouts = { x = sort_x, y = ctl_y, w = gallery_x + gallery_w - sort_x, h = ctl_h }
+    local style_x = sort_x + sort_w + dp(4)
+    self:round(style_x, ctl_y, style_w, ctl_h, dp(8), "w")
+    self:frame(style_x, ctl_y, style_w, ctl_h, dp(8), 1, "w", "m")
+    self:icon(style_x + (style_w - dp(20)) / 2, ctl_y + dp(7), dp(20), "pack_settings_palette")
+    self:hit(style_x, ctl_y, style_w, ctl_h, function() self:bcPopup("home_style") end)
+    guide_targets.layouts = { x = style_x, y = ctl_y, w = style_w, h = ctl_h }
 
     local content_y = ctl_y + ctl_h + dp(5)
     -- The former 22dp status reservation was not used for a visible status
@@ -6964,6 +7545,150 @@ function Hub:build_book_collection_beta(keys, records, genres, filtered)
     end
 end
 
+-- Toggle Gallery's immersive 3x3 cover-only view. The same filtered list is
+-- reused; only page capacity and visible controls change.
+function Hub:getHomeFullscreenStyle()
+    if self.screen ~= "book_collection" then return nil end
+    local style = self._rq_home_fullscreen_style
+    if not style and self._rq_gallery_fullscreen then style = "gallery" end
+    if style ~= "gallery" and style ~= "tree" and style ~= "bookshelf" then return nil end
+    if self:bcState().home_style ~= style then return nil end
+    return style
+end
+
+function Hub:drawHomeFullscreenPalette(guide_targets)
+    -- Floating scoreboard: battery on the left, clock between battery and
+    -- Palette, and a larger Palette hit target on the right. No header row or
+    -- reserved cover area is added; all controls overlay the first book row.
+    local margin = dp(11)
+    local status_h = dp(27)
+    local status_y = dp(10)
+    local battery_x = margin
+    local battery_w = dp(61)
+    local palette_size = dp(43)
+    local palette_x = self.W - margin - palette_size
+    local palette_y = dp(9)
+
+    local status_time, _, battery_percent = getQuickStatus()
+    local battery_text = battery_percent or "--%"
+    self:round(battery_x, status_y, battery_w, status_h, dp(6), "w")
+    self:frame(battery_x, status_y, battery_w, status_h, dp(6), 1, "w", "m")
+    self:icon(battery_x + dp(5), status_y + dp(6), dp(15), "battery")
+    local _, _, battery_item = self:text(battery_x + dp(23), status_y + dp(1), battery_text, 11,
+        { bold = true, boxw = battery_w - dp(26), boxh = status_h - dp(2),
+            maxw = battery_w - dp(26), align = "center" })
+
+    -- Center the clock in the free span between the battery tag and Palette.
+    local clock_w = dp(54)
+    local free_left = battery_x + battery_w + dp(5)
+    local free_right = palette_x - dp(5)
+    local free_w = max(dp(20), free_right - free_left)
+    clock_w = min(clock_w, free_w)
+    local clock_x = floor(free_left + (free_w - clock_w) / 2)
+    self:round(clock_x, status_y, clock_w, status_h, dp(6), "w")
+    self:frame(clock_x, status_y, clock_w, status_h, dp(6), 1, "w", "m")
+    local _, _, clock_item = self:text(clock_x + dp(1), status_y + dp(1), status_time, 13,
+        { bold = true, boxw = clock_w - dp(2), boxh = status_h - dp(2),
+            maxw = clock_w - dp(2), align = "center" })
+
+    self:round(palette_x, palette_y, palette_size, palette_size, dp(9), "w")
+    self:frame(palette_x, palette_y, palette_size, palette_size, dp(9), 1, "w", "m")
+    local palette_icon = dp(25)
+    self:icon(palette_x + (palette_size - palette_icon) / 2,
+        palette_y + (palette_size - palette_icon) / 2, palette_icon, "pack_settings_palette")
+    self:hit(palette_x, palette_y, palette_size, palette_size, function() self:bcPopup("home_style") end)
+
+    self._rq_home_fullscreen_status_items = {
+        battery = battery_item,
+        time = clock_item,
+    }
+    if guide_targets then
+        guide_targets.layouts = { x = palette_x, y = palette_y, w = palette_size, h = palette_size }
+        guide_targets.fullscreen_status = { x = battery_x, y = status_y,
+            w = clock_x + clock_w - battery_x, h = status_h }
+    end
+end
+
+function Hub:toggleHomeFullscreen(style)
+    if self.screen ~= "book_collection" then return false end
+    style = style or self:bcState().home_style
+    if style ~= "gallery" and style ~= "tree" and style ~= "bookshelf" then return false end
+    if self:bcState().home_style ~= style then return false end
+
+    local entering = self:getHomeFullscreenStyle() ~= style
+    if style == "gallery" then
+        -- Gallery changes from twelve covers to nine; preserve the first item
+        -- currently visible when entering or leaving immersive mode.
+        local filtered = self._rq_home_filtered or {}
+        local old_capacity = entering and 12 or 9
+        local new_capacity = entering and 9 or 12
+        local first_index = max(1, ((tonumber(self.page) or 1) - 1) * old_capacity + 1)
+        local page_count = max(1, math.ceil(#filtered / new_capacity))
+        self.page = clamp(math.ceil(first_index / new_capacity), 1, page_count)
+    end
+    self._rq_home_fullscreen_style = entering and style or nil
+    self._rq_gallery_fullscreen = style == "gallery" and entering or nil
+    if entering then
+        self.quick_controls_open = false
+        self.rank_popup = nil
+        self._rank_cover_offset = nil
+        self._rank_cover_count = nil
+    end
+    self:refresh("full")
+    return true
+end
+
+function Hub:toggleGalleryFullscreen()
+    return self:toggleHomeFullscreen("gallery")
+end
+
+function Hub:build_book_collection_gallery_fullscreen(filtered, guide_targets)
+    -- Only the Palette floats over the top-right corner. The nine covers use
+    -- the full screen from the first pixel; there is no reserved control strip.
+    local content_x, content_y = 0, 0
+    local content_w = max(dp(1), self.W)
+    local content_h = max(dp(1), self.H)
+    local columns, rows, per_page = 3, 3, 9
+    self._rq_home_per_page = per_page
+    self.npages = max(1, math.ceil(#filtered / per_page))
+    self.page = clamp(self.page or 1, 1, self.npages)
+    local first = (self.page - 1) * per_page + 1
+    local last = min(#filtered, first + per_page - 1)
+    local gap_x, gap_y = dp(2), dp(2)
+    local cell_w = (content_w - gap_x * (columns - 1)) / columns
+    local cell_h = (content_h - gap_y * (rows - 1)) / rows
+    guide_targets.books = { x = content_x, y = content_y, w = content_w, h = content_h }
+
+    for i = first, last do
+        local local_index = i - first
+        local col, row = local_index % columns, floor(local_index / columns)
+        local cell_x = content_x + col * (cell_w + gap_x)
+        local cell_y = content_y + row * (cell_h + gap_y)
+        local record = filtered[i]
+        local cover_w = min(cell_w - dp(2), (cell_h - dp(2)) / 1.46)
+        local cover_h = cover_w * 1.46
+        local cover_x = cell_x + (cell_w - cover_w) / 2
+        local cover_y = cell_y + (cell_h - cover_h) / 2
+        self:bcAddBookCover3D(record.book_key, cover_x, cover_y, cover_w, cover_h)
+        -- Keep the reading percentage visible in immersive Gallery mode too.
+        -- Bottom-left placement avoids the familiar upper-right cover badge and
+        -- stays inside the cover silhouette without reserving layout space.
+        local progress = floor((tonumber(record.progress) or 0) + 0.5)
+        local badge_w, badge_h = dp(36), dp(19)
+        local badge_x = cover_x + dp(4)
+        local badge_y = cover_y + cover_h - badge_h - dp(5)
+        self:round(badge_x, badge_y, badge_w, badge_h, dp(5), "k")
+        self:text(badge_x + dp(1), badge_y, tostring(progress) .. "%", 9,
+            { bold = true, c = "w", align = "center", boxw = badge_w - dp(2), boxh = badge_h })
+        self:hit(cell_x, cell_y, cell_w, cell_h, function()
+            self.bc_selected = record.book_key
+            self:bcOpenBook(record.book_key)
+        end)
+    end
+    -- Draw Palette last so it floats above the book cover in the top-right cell.
+    self:drawHomeFullscreenPalette(guide_targets)
+end
+
 -- Cover-only Home experiment for portrait e-readers.  It reuses the same
 -- records and filter pipeline as Classic/Carousel; only the presentation and
 -- placement of the controls differ.  Four covers per row x three rows gives
@@ -6974,6 +7699,10 @@ function Hub:build_book_collection_gallery(keys, records, genres, filtered)
     self._rq_home_guide_targets = guide_targets
     local portrait = self.W <= self.H * 1.05
     local M = dp(5)
+    if self:getHomeFullscreenStyle() == "gallery" then
+        self:build_book_collection_gallery_fullscreen(filtered, guide_targets)
+        return
+    end
     local header_h = dp(54)
     local footer_h = portrait and dp(54) or dp(48)
     local footer_y = self.H - footer_h
@@ -6994,24 +7723,21 @@ function Hub:build_book_collection_gallery(keys, records, genres, filtered)
         rank_index = Core.titleIndex(lv)
         rank_name = I18N.titleName(self:lang(), rank_index)
     end
-    local classic_button_w, classic_button_h = dp(36), dp(38)
-    local classic_button_x = self.W - M - classic_button_w
-    self:round(classic_button_x, dp(7), classic_button_w, classic_button_h, dp(9), "l")
-    self:frame(classic_button_x, dp(7), classic_button_w, classic_button_h, dp(9), 1, "l", "m")
-    self:icon(classic_button_x + dp(8), dp(15), dp(20), "pack_settings_view_grid_outline")
-    self:hit(classic_button_x, dp(5), classic_button_w, dp(42), function()
-        bc.view_mode = bc.view_mode or "grid"
-        self:bcSetHomeStyle("classic")
-    end)
-    guide_targets.home_style_classic = { x = classic_button_x, y = dp(5), w = classic_button_w, h = dp(42) }
+    local palette_button_w, palette_button_h = dp(36), dp(38)
+    local palette_button_x = self.W - M - palette_button_w
+    self:round(palette_button_x, dp(7), palette_button_w, palette_button_h, dp(9), "l")
+    self:frame(palette_button_x, dp(7), palette_button_w, palette_button_h, dp(9), 1, "l", "m")
+    self:icon(palette_button_x + dp(8), dp(15), dp(20), "pack_settings_palette")
+    self:hit(palette_button_x, dp(5), palette_button_w, dp(42), function() self:bcPopup("home_style") end)
+    guide_targets.layouts = { x = palette_button_x, y = dp(5), w = palette_button_w, h = dp(42) }
 
     if portrait then
         local badge_w = dp(130)
-        local badge_x = classic_button_x - dp(5) - badge_w
+        local badge_x = palette_button_x - dp(5) - badge_w
         local quick_x = badge_x - dp(43)
         local title_w = max(dp(92), min(self.W - dp(328), quick_x - dp(62)))
         self:text(dp(53), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(27), maxw = title_w })
-        self:text(dp(53), dp(26), self:bcText("Book Collection", "Thư viện sách"), 13,
+        self:text(dp(53), dp(26), self:bcText("Gallery Home", "Gallery Home"), 13,
             { boxh = dp(22), c = "d", maxw = title_w })
         guide_targets.rank = { x = badge_x, y = dp(4), w = badge_w, h = dp(44) }
         self:round(badge_x, dp(4), badge_w, dp(44), dp(8), "l")
@@ -7033,17 +7759,17 @@ function Hub:build_book_collection_gallery(keys, records, genres, filtered)
         self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
     else
         local badge_w = self.W < dp(700) and dp(152) or dp(200)
-        local badge_x = classic_button_x - dp(5) - badge_w
+        local badge_x = palette_button_x - dp(5) - badge_w
         if badge_x < dp(430) then
             local title_w = max(dp(100), badge_x - dp(66))
             self:text(dp(54), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(25), maxw = title_w })
-            self:text(dp(54), dp(26), self:bcText("Book Collection", "Thư viện sách"), 12,
+            self:text(dp(54), dp(26), self:bcText("Gallery Home", "Gallery Home"), 12,
                 { c = "d", boxh = dp(20), maxw = title_w })
             drawHomeHeaderClock(self, dp(185), dp(9), badge_x - dp(50))
         else
             self:text(dp(54), 0, "ReadQuest", 22, { bold = true, boxh = header_h, maxw = dp(145) })
             self:fill(dp(210), dp(10), 2, dp(34), "k")
-            self:text(dp(230), 0, self:bcText("Book Collection", "Thư viện sách"), 21,
+            self:text(dp(230), 0, self:bcText("Gallery Home", "Gallery Home"), 21,
                 { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
             drawHomeHeaderClock(self, dp(405), dp(9), badge_x - dp(50))
         end
@@ -7145,6 +7871,1742 @@ function Hub:build_book_collection_gallery(keys, records, genres, filtered)
     end
     if #custom > 2 then nav[#nav + 1] = { self:bcText("More", "Thêm"), "navigation_settings", "dots" } end
 
+    local left_zone, right_zone = dp(84), dp(96)
+    local nav_start, nav_end = left_zone, self.W - right_zone
+    local nav_w = max(dp(32), (nav_end - nav_start) / #nav)
+    local show_nav_labels = bc.show_nav_labels ~= false
+    for i, item in ipairs(nav) do
+        local nx = nav_start + (i - 1) * nav_w
+        if portrait then
+            if show_nav_labels then
+                self:icon(nx + (nav_w - dp(20)) / 2, footer_y + dp(3), dp(20), item[3])
+                self:text(nx + dp(2), footer_y + dp(26), item[1], 10,
+                    { boxw = nav_w - dp(4), boxh = dp(23), align = "center", maxw = nav_w - dp(6) })
+            else
+                local icon_size = dp(29)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        else
+            if show_nav_labels then
+                self:icon(nx + dp(7), footer_y + dp(11), dp(24), item[3])
+                self:text(nx + dp(35), footer_y, item[1], 12, { boxh = footer_h, maxw = nav_w - dp(38) })
+            else
+                local icon_size = dp(30)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        end
+        if i > 1 then self:fill(nx, footer_y + dp(8), 1, footer_h - dp(16), "m") end
+        self:hit(nx, footer_y, nav_w, footer_h, function()
+            if type(item[2]) == "table" then self:bcRunPluginShortcut(item[2])
+            elseif item[2] == "navigation_settings" then self:go("navigation_settings")
+            else
+                if item[2] == "reader_passport" then self.back_screen = "book_collection" end
+                self:go(item[2])
+            end
+        end)
+    end
+
+    local menu_x, menu_y, menu_w, menu_h = dp(4), footer_y + dp(6), dp(36), dp(42)
+    self:round(menu_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(menu_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(menu_x + dp(7), menu_y + dp(9), dp(22), "pack_reader_controls_profiles")
+    self:hit(menu_x - dp(2), footer_y, menu_w + dp(4), footer_h, function() self:bcPopup("gallery_menu") end)
+    guide_targets.gallery_menu = { x = menu_x - dp(2), y = footer_y, w = menu_w + dp(4), h = footer_h }
+
+    local fullscreen_x = menu_x + menu_w + dp(4)
+    self:round(fullscreen_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(fullscreen_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(fullscreen_x + dp(8), menu_y + dp(9), dp(20), "expand")
+    self:hit(fullscreen_x - dp(1), footer_y, menu_w + dp(2), footer_h, function()
+        self:toggleGalleryFullscreen()
+    end)
+    guide_targets.gallery_fullscreen_toggle = {
+        x = fullscreen_x - dp(1), y = footer_y, w = menu_w + dp(2), h = footer_h,
+    }
+
+    local pager_x = self.W - right_zone + dp(2)
+    local pager_y = footer_y + dp(10)
+    local arrow_w, page_w, pager_h = dp(26), dp(37), dp(34)
+    self:button(pager_x, pager_y, arrow_w, pager_h, "‹", function()
+        if self.page > 1 then self:prevPage() end
+    end, { size = 20, style = self.page > 1 and "outline" or "disabled" })
+    self:text(pager_x + arrow_w, pager_y, tostring(self.page) .. "/" .. tostring(pages), 10,
+        { align = "center", boxw = page_w, boxh = pager_h, c = "d" })
+    self:button(pager_x + arrow_w + page_w, pager_y, arrow_w, pager_h, "›", function()
+        if self.page < pages then self:nextPage() end
+    end, { size = 20, style = self.page < pages and "outline" or "disabled" })
+    guide_targets.gallery_pager = { x = pager_x, y = pager_y, w = arrow_w * 2 + page_w, h = pager_h }
+end
+
+
+-- Tree Library Home: the first four books in the active filtered/sorted list
+-- remain large at the foot of the tree; the following books are browsed on
+-- alternating branch shelves. This is presentation-only and reuses the exact
+-- Book Collection records, filters, cover cache and open-book path.
+function Hub:build_book_collection_tree(keys, records, genres, filtered)
+    local P, bc = self.plugin, self:bcState()
+    local guide_targets = {}
+    self._rq_home_guide_targets = guide_targets
+    local portrait = self.W <= self.H * 1.05
+    local M = dp(5)
+    local fullscreen = self:getHomeFullscreenStyle() == "tree"
+    local header_h = fullscreen and 0 or dp(54)
+    local footer_h = fullscreen and 0 or (portrait and dp(54) or dp(48))
+    local footer_y = self.H - footer_h
+    if not fullscreen then
+        guide_targets.header = { x = 0, y = 0, w = self.W, h = header_h }
+
+    -- Match Gallery's uncluttered header, preserving rank and Quick Controls.
+    self:fill(0, 0, self.W, header_h, "w")
+    self:icon(M + dp(4), dp(12), dp(29), "book")
+    local passport_mode = P.isReaderPassportMode and P:isReaderPassportMode() or false
+    local lv, rank_index, rank_name
+    if passport_mode then
+        local passport_status = P:getReaderPassportStatus(keys, records) or {}
+        lv = tonumber(passport_status.rank) or 0
+        rank_index = tonumber(passport_status.rank_index) or 1
+        rank_name = passport_status.name or self:bcText("New reader", "Người mới bắt đầu")
+    else
+        lv = Core.levelInfo(P.state.exp)
+        rank_index = Core.titleIndex(lv)
+        rank_name = I18N.titleName(self:lang(), rank_index)
+    end
+    local palette_button_w, palette_button_h = dp(36), dp(38)
+    local palette_button_x = self.W - M - palette_button_w
+    self:round(palette_button_x, dp(7), palette_button_w, palette_button_h, dp(9), "l")
+    self:frame(palette_button_x, dp(7), palette_button_w, palette_button_h, dp(9), 1, "l", "m")
+    self:icon(palette_button_x + dp(8), dp(15), dp(20), "pack_settings_palette")
+    self:hit(palette_button_x, dp(5), palette_button_w, dp(42), function() self:bcPopup("home_style") end)
+    guide_targets.layouts = { x = palette_button_x, y = dp(5), w = palette_button_w, h = dp(42) }
+
+    if portrait then
+        local badge_w = dp(130)
+        local badge_x = palette_button_x - dp(5) - badge_w
+        local quick_x = badge_x - dp(43)
+        local title_w = max(dp(92), min(self.W - dp(328), quick_x - dp(62)))
+        self:text(dp(53), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(27), maxw = title_w })
+        self:text(dp(53), dp(26), self:bcText("Tree Home", "Tree Home"), 13,
+            { boxh = dp(22), c = "d", maxw = title_w })
+        guide_targets.rank = { x = badge_x, y = dp(4), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(4), badge_w, dp(44), dp(8), "l")
+        self:text(badge_x + dp(2), dp(7), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 13,
+            { bold = true, align = "center", boxw = dp(34), boxh = dp(34), maxw = dp(34) })
+        self:text(badge_x + dp(39), dp(6), "LV " .. tostring(lv), 12,
+            { bold = true, boxh = dp(17), maxw = badge_w - dp(44) })
+        self:text(badge_x + dp(39), dp(25), Core.shorten(rank_name, 15), 8,
+            { c = "d", boxh = dp(17), maxw = badge_w - dp(44) })
+        self:hit(badge_x, dp(4), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+        drawHomeHeaderClock(self, dp(185), dp(9), quick_x - dp(7))
+        self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+        self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+        self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+    else
+        local badge_w = self.W < dp(700) and dp(152) or dp(200)
+        local badge_x = palette_button_x - dp(5) - badge_w
+        if badge_x < dp(430) then
+            local title_w = max(dp(100), badge_x - dp(66))
+            self:text(dp(54), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(25), maxw = title_w })
+            self:text(dp(54), dp(26), self:bcText("Tree Home", "Tree Home"), 12,
+                { c = "d", boxh = dp(20), maxw = title_w })
+            drawHomeHeaderClock(self, dp(185), dp(9), badge_x - dp(50))
+        else
+            self:text(dp(54), 0, "ReadQuest", 22, { bold = true, boxh = header_h, maxw = dp(145) })
+            self:fill(dp(210), dp(10), 2, dp(34), "k")
+            self:text(dp(230), 0, self:bcText("Tree Home", "Tree Home"), 21,
+                { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
+            drawHomeHeaderClock(self, dp(405), dp(9), badge_x - dp(50))
+        end
+        guide_targets.rank = { x = badge_x, y = dp(5), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(5), badge_w, dp(44), dp(8), "l")
+        local badge_text_x = badge_x + (badge_w < dp(170) and dp(41) or dp(47))
+        self:text(badge_x + dp(2), dp(8), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 14,
+            { bold = true, align = "center", boxw = dp(36), boxh = dp(34), maxw = dp(36) })
+        self:text(badge_text_x, dp(7), "LV " .. tostring(lv), 14,
+            { bold = true, boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:text(badge_text_x, dp(26), Core.shorten(rank_name, badge_w < dp(170) and 14 or 22), 9,
+            { c = "d", boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:hit(badge_x, dp(5), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        if badge_x >= dp(420) then
+            local quick_x = badge_x - dp(43)
+            guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+            self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+            self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+            self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+        end
+    end
+    self:fill(0, header_h, self.W, 1, "k")
+    end
+
+    local content_x = fullscreen and 0 or M
+    local content_y = fullscreen and 0 or (header_h + dp(3))
+    local content_w = fullscreen and self.W or (self.W - 2 * M)
+    local content_h = fullscreen and self.H or max(dp(180), footer_y - content_y - dp(2))
+    guide_targets.books = { x = content_x, y = content_y, w = content_w, h = content_h }
+
+    -- Keep the four most recently read books as the prominent covers, even if
+    -- the user chooses another sort order for the branch shelves. The branch
+    -- list then contains every remaining title in the currently selected sort.
+    local recent_ranked = {}
+    for _, record in ipairs(filtered) do recent_ranked[#recent_ranked + 1] = record end
+    table.sort(recent_ranked, function(a, b)
+        local a_time, b_time = tonumber(a.last_read) or 0, tonumber(b.last_read) or 0
+        if a_time ~= b_time then return a_time > b_time end
+        return bcLower(a.title or "") < bcLower(b.title or "")
+    end)
+    local main_books, main_keys = {}, {}
+    local main_count = min(4, #recent_ranked)
+    for i = 1, main_count do
+        main_books[i] = recent_ranked[i]
+        main_keys[recent_ranked[i].book_key] = true
+    end
+    local branch_books = {}
+    for _, record in ipairs(filtered) do
+        if not main_keys[record.book_key] then branch_books[#branch_books + 1] = record end
+    end
+    -- Expose the actual displayed order to hardware page-key navigation.
+    self._rq_tree_filtered = {}
+    for i = 1, main_count do self._rq_tree_filtered[#self._rq_tree_filtered + 1] = main_books[i] end
+    for _, record in ipairs(branch_books) do self._rq_tree_filtered[#self._rq_tree_filtered + 1] = record end
+
+    local main_gap = dp(5)
+    local main_cell_w = (content_w - main_gap * 3) / 4
+    local main_row_w = main_count > 0 and (main_count * main_cell_w + (main_count - 1) * main_gap) or 0
+    local main_start_x = content_x + (content_w - main_row_w) / 2
+    local main_max_h = min(dp(230), content_h * 0.29)
+    local main_cover_w = min(main_cell_w - dp(3), main_max_h / 1.46)
+    local main_cover_h = main_cover_w * 1.46
+    local main_y = content_y + content_h - main_cover_h - dp(3)
+    -- Draw the user's supplied transparent PNG, embedded losslessly as grayscale.
+    -- The image contains all six shelf rails; books are positioned against those
+    -- rails so no procedural branches or duplicate shelf strokes are added.
+    local tree_art_bb, tree_art_w, tree_art_h = getTreeArtworkBuffer(content_w, content_h)
+    -- Do not request hardware dithering for this artwork. On some e-ink
+    -- controllers the optional refresh-dither path produces coarse, visible
+    -- block patterns even though KOReader's software screenshot is clean.
+    -- Keep the source grayscale intact and let the normal framebuffer/driver
+    -- path handle it. Hub:rebuild() resets this flag to false as well.
+    self.dithered = false
+    -- Keep safe geometry defaults in case an older KOReader build cannot
+    -- decode PNG. The Home remains interactive instead of doing nil math.
+    tree_art_w, tree_art_h = tonumber(tree_art_w) or content_w, tonumber(tree_art_h) or content_h
+    local tree_art_x, tree_art_y = content_x, content_y
+    if tree_art_bb then
+        tree_art_w = min(content_w, tonumber(tree_art_w) or content_w)
+        tree_art_h = min(content_h, tonumber(tree_art_h) or content_h)
+        tree_art_x = content_x + floor((content_w - tree_art_w) / 2)
+        tree_art_y = content_y + floor((content_h - tree_art_h) / 2)
+        self:add{ t = "tree_art", bb = tree_art_bb, x = floor(tree_art_x), y = floor(tree_art_y),
+            w = floor(tree_art_w), h = floor(tree_art_h) }
+    end
+
+    -- Coordinates are normalized to the tightly cropped lossless PNG (716 × 915).
+    -- They follow the six physical shelf rails in the newly supplied artwork.
+    -- Each shelf can hold a pair of covers, upper-left through lower-right.
+    local tree_shelves = {
+        { x = 0.061, y = 0.190, w = 0.319, side = "left" },
+        { x = 0.656, y = 0.233, w = 0.310, side = "right" },
+        { x = 0.567, y = 0.428, w = 0.355, side = "right" },
+        { x = 0.144, y = 0.486, w = 0.334, side = "left" },
+        { x = 0.050, y = 0.656, w = 0.268, side = "left" },
+        { x = 0.688, y = 0.656, w = 0.281, side = "right" },
+    }
+    local shelf_count = #tree_shelves
+    local branch_page_size = shelf_count * 2
+    self._rq_home_per_page = branch_page_size
+    local branch_book_count = #branch_books
+    local pages = max(1, math.ceil(branch_book_count / branch_page_size))
+    self.npages = pages
+    self.page = clamp(self.page or 1, 1, pages)
+    local branch_first = 1 + (self.page - 1) * branch_page_size
+    local branch_last = min(branch_book_count, branch_first + branch_page_size - 1)
+
+    local shelf_items = {}
+    local small_cover_h = min(dp(108), max(dp(44), tree_art_h * 0.120))
+    local small_cover_w = small_cover_h / 1.46
+    for row, shelf_def in ipairs(tree_shelves) do
+        local idx1 = branch_first + (row - 1) * 2
+        local idx2 = idx1 + 1
+        local r1 = branch_books[idx1]
+        local r2 = idx2 <= branch_last and branch_books[idx2] or nil
+        if r1 then
+            local shelf_x = tree_art_x + tree_art_w * shelf_def.x
+            local shelf_y = tree_art_y + tree_art_h * shelf_def.y
+            local shelf_width = tree_art_w * shelf_def.w
+            -- Keep both books safely inside the drawn shelf ends on narrow screens.
+            local available_cover_w = max(dp(24), (shelf_width - dp(12)) / 2)
+            local cover_w = min(small_cover_w, available_cover_w)
+            local cover_h = cover_w * 1.46
+            local count = r2 and 2 or 1
+            local group_w = count * cover_w + (count - 1) * dp(5)
+            local book_x = shelf_x + (shelf_width - group_w) / 2
+            local cover_y = shelf_y - cover_h - dp(1)
+            shelf_items[#shelf_items + 1] = {
+                x = book_x, y = cover_y, cover_w = cover_w, cover_h = cover_h,
+                shelf_x = shelf_x, shelf_y = shelf_y, width = shelf_width,
+                first = r1, second = r2, side = shelf_def.side,
+            }
+        end
+    end
+
+    -- Small books: the first page begins immediately after the four large
+    -- covers; later pages keep the same four recent books and advance only the
+    -- branch shelves, avoiding visual duplication between the two areas.
+    for _, shelf in ipairs(shelf_items) do
+        local first_book_key = shelf.first.book_key
+        local first_x, first_y = shelf.x, shelf.y
+        local first_w, first_h = shelf.cover_w, shelf.cover_h
+        self:bcAddBookCover3D(first_book_key, first_x, first_y, first_w, first_h)
+        self:hit(first_x - dp(2), first_y - dp(2), first_w + dp(4), first_h + dp(5), function()
+            self.bc_selected = first_book_key
+            self:bcOpenBook(first_book_key)
+        end)
+        if shelf.second then
+            local second_book_key = shelf.second.book_key
+            local sx, sy = first_x + first_w + dp(5), first_y
+            self:bcAddBookCover3D(second_book_key, sx, sy, first_w, first_h)
+            self:hit(sx - dp(2), sy - dp(2), first_w + dp(4), first_h + dp(5), function()
+                self.bc_selected = second_book_key
+                self:bcOpenBook(second_book_key)
+            end)
+        end
+    end
+
+    -- Four prominent covers at the base of the tree.
+    for i = 1, main_count do
+        local record = main_books[i]
+        local book_key = record.book_key
+        local cell_x = main_start_x + (i - 1) * (main_cell_w + main_gap)
+        local cover_x = cell_x + (main_cell_w - main_cover_w) / 2
+        self:bcAddBookCover3D(book_key, cover_x, main_y, main_cover_w, main_cover_h)
+        local progress = floor((tonumber(record.progress) or 0) + 0.5)
+        if progress > 0 then
+            local badge_w, badge_h = dp(34), dp(18)
+            self:round(cover_x + main_cover_w - badge_w - dp(2), main_y + dp(3), badge_w, badge_h, dp(5), "k")
+            self:text(cover_x + main_cover_w - badge_w - dp(1), main_y + dp(3), tostring(progress) .. "%", 9,
+                { bold = true, c = "w", align = "center", boxw = badge_w - dp(2), boxh = badge_h })
+        end
+        self:hit(cell_x, main_y - dp(2), main_cell_w, main_cover_h + dp(6), function()
+            self.bc_selected = book_key
+            self:bcOpenBook(book_key)
+        end)
+    end
+
+
+    if not fullscreen then
+    -- Same Gallery-style bottom navigation and compact filter drawer.
+    guide_targets.footer = { x = 0, y = footer_y, w = self.W, h = footer_h }
+    self:fill(0, footer_y, self.W, 1, "k")
+    local nav = {
+        { self:bcText("Reader", "Độc giả"), "reader_passport", "book" },
+        { self:bcText("Settings", "Cài đặt"), "home", "gear" },
+    }
+    local custom = bc.nav_plugins or {}
+    for i = 1, min(#custom, 2) do
+        local item = custom[i]
+        nav[#nav + 1] = { item.label or item.plugin, item, Icons.has(item.icon) and item.icon or "book", true }
+    end
+    if #custom > 2 then nav[#nav + 1] = { self:bcText("More", "Thêm"), "navigation_settings", "dots" } end
+    local left_zone, right_zone = dp(84), dp(96)
+    local nav_start, nav_end = left_zone, self.W - right_zone
+    local nav_w = max(dp(32), (nav_end - nav_start) / #nav)
+    local show_nav_labels = bc.show_nav_labels ~= false
+    for i, item in ipairs(nav) do
+        local nx = nav_start + (i - 1) * nav_w
+        if portrait then
+            if show_nav_labels then
+                self:icon(nx + (nav_w - dp(20)) / 2, footer_y + dp(3), dp(20), item[3])
+                self:text(nx + dp(2), footer_y + dp(26), item[1], 10,
+                    { boxw = nav_w - dp(4), boxh = dp(23), align = "center", maxw = nav_w - dp(6) })
+            else
+                local icon_size = dp(29)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        else
+            if show_nav_labels then
+                self:icon(nx + dp(7), footer_y + dp(11), dp(24), item[3])
+                self:text(nx + dp(35), footer_y, item[1], 12, { boxh = footer_h, maxw = nav_w - dp(38) })
+            else
+                local icon_size = dp(30)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        end
+        if i > 1 then self:fill(nx, footer_y + dp(8), 1, footer_h - dp(16), "m") end
+        self:hit(nx, footer_y, nav_w, footer_h, function()
+            if type(item[2]) == "table" then self:bcRunPluginShortcut(item[2])
+            elseif item[2] == "navigation_settings" then self:go("navigation_settings")
+            else
+                if item[2] == "reader_passport" then self.back_screen = "book_collection" end
+                self:go(item[2])
+            end
+        end)
+    end
+
+    local menu_x, menu_y, menu_w, menu_h = dp(4), footer_y + dp(6), dp(36), dp(42)
+    self:round(menu_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(menu_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(menu_x + dp(7), menu_y + dp(9), dp(22), "pack_reader_controls_profiles")
+    self:hit(menu_x - dp(2), footer_y, menu_w + dp(4), footer_h, function() self:bcPopup("gallery_menu") end)
+    guide_targets.gallery_menu = { x = menu_x - dp(2), y = footer_y, w = menu_w + dp(4), h = footer_h }
+
+    local fullscreen_x = menu_x + menu_w + dp(4)
+    self:round(fullscreen_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(fullscreen_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(fullscreen_x + dp(8), menu_y + dp(9), dp(20), "expand")
+    self:hit(fullscreen_x - dp(1), footer_y, menu_w + dp(2), footer_h,
+        function() self:toggleHomeFullscreen("tree") end)
+    guide_targets.tree_fullscreen_toggle = { x = fullscreen_x - dp(1), y = footer_y, w = menu_w + dp(2), h = footer_h }
+
+    local pager_x = self.W - right_zone + dp(2)
+    local pager_y = footer_y + dp(10)
+    local arrow_w, page_w, pager_h = dp(26), dp(37), dp(34)
+    self:button(pager_x, pager_y, arrow_w, pager_h, "‹", function()
+        if self.page > 1 then self:prevPage() end
+    end, { size = 20, style = self.page > 1 and "outline" or "disabled" })
+    self:text(pager_x + arrow_w, pager_y, tostring(self.page) .. "/" .. tostring(pages), 10,
+        { align = "center", boxw = page_w, boxh = pager_h, c = "d" })
+    self:button(pager_x + arrow_w + page_w, pager_y, arrow_w, pager_h, "›", function()
+        if self.page < pages then self:nextPage() end
+    end, { size = 20, style = self.page < pages and "outline" or "disabled" })
+    guide_targets.gallery_pager = { x = pager_x, y = pager_y, w = arrow_w * 2 + page_w, h = pager_h }
+    else
+        self:drawHomeFullscreenPalette(guide_targets)
+    end
+end
+
+
+-- Bookshelf Home: three recent covers in the upper divided cubby, decorated
+-- spine-only books in two middle cubbies, and a mixed cover/spine row arranged
+-- around the plants in the lower long cubby. Uses Book Collection records and opener.
+function Hub:build_book_collection_bookshelf(keys, records, genres, filtered)
+    local P, bc = self.plugin, self:bcState()
+    local guide_targets = {}
+    self._rq_home_guide_targets = guide_targets
+    local portrait = self.W <= self.H * 1.05
+    local M = dp(5)
+    local fullscreen = self:getHomeFullscreenStyle() == "bookshelf"
+    local header_h = fullscreen and 0 or dp(54)
+    local footer_h = fullscreen and 0 or (portrait and dp(54) or dp(48))
+    local footer_y = self.H - footer_h
+    if not fullscreen then
+        guide_targets.header = { x = 0, y = 0, w = self.W, h = header_h }
+
+    -- Shared ReadQuest header and Palette switcher.
+    self:fill(0, 0, self.W, header_h, "w")
+    self:icon(M + dp(4), dp(12), dp(29), "book")
+    local passport_mode = P.isReaderPassportMode and P:isReaderPassportMode() or false
+    local lv, rank_index, rank_name
+    if passport_mode then
+        local passport_status = P:getReaderPassportStatus(keys, records) or {}
+        lv = tonumber(passport_status.rank) or 0
+        rank_index = tonumber(passport_status.rank_index) or 1
+        rank_name = passport_status.name or self:bcText("New reader", "Người mới bắt đầu")
+    else
+        lv = Core.levelInfo(P.state.exp)
+        rank_index = Core.titleIndex(lv)
+        rank_name = I18N.titleName(self:lang(), rank_index)
+    end
+    local palette_w, palette_h = dp(36), dp(38)
+    local palette_x = self.W - M - palette_w
+    self:round(palette_x, dp(7), palette_w, palette_h, dp(9), "l")
+    self:frame(palette_x, dp(7), palette_w, palette_h, dp(9), 1, "l", "m")
+    self:icon(palette_x + dp(8), dp(15), dp(20), "pack_settings_palette")
+    self:hit(palette_x, dp(5), palette_w, dp(42), function() self:bcPopup("home_style") end)
+    guide_targets.layouts = { x = palette_x, y = dp(5), w = palette_w, h = dp(42) }
+
+    if portrait then
+        local badge_w = dp(130)
+        local badge_x = palette_x - dp(5) - badge_w
+        local quick_x = badge_x - dp(43)
+        local title_w = max(dp(92), min(self.W - dp(328), quick_x - dp(62)))
+        self:text(dp(53), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(27), maxw = title_w })
+        self:text(dp(53), dp(26), self:bcText("Bookshelf", "Bookshelf"), 13,
+            { boxh = dp(22), c = "d", maxw = title_w })
+        guide_targets.rank = { x = badge_x, y = dp(4), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(4), badge_w, dp(44), dp(8), "l")
+        self:text(badge_x + dp(2), dp(7), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 13,
+            { bold = true, align = "center", boxw = dp(34), boxh = dp(34), maxw = dp(34) })
+        self:text(badge_x + dp(39), dp(6), "LV " .. tostring(lv), 12,
+            { bold = true, boxh = dp(17), maxw = badge_w - dp(44) })
+        self:text(badge_x + dp(39), dp(25), Core.shorten(rank_name, 15), 8,
+            { c = "d", boxh = dp(17), maxw = badge_w - dp(44) })
+        self:hit(badge_x, dp(4), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+        drawHomeHeaderClock(self, dp(185), dp(9), quick_x - dp(7))
+        self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+        self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+        self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+    else
+        local badge_w = self.W < dp(700) and dp(152) or dp(200)
+        local badge_x = palette_x - dp(5) - badge_w
+        if badge_x < dp(430) then
+            local title_w = max(dp(100), badge_x - dp(66))
+            self:text(dp(54), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(25), maxw = title_w })
+            self:text(dp(54), dp(26), self:bcText("Bookshelf", "Bookshelf"), 12,
+                { c = "d", boxh = dp(20), maxw = title_w })
+            drawHomeHeaderClock(self, dp(185), dp(9), badge_x - dp(50))
+        else
+            self:text(dp(54), 0, "ReadQuest", 22, { bold = true, boxh = header_h, maxw = dp(145) })
+            self:fill(dp(210), dp(10), 2, dp(34), "k")
+            self:text(dp(230), 0, self:bcText("Bookshelf", "Bookshelf"), 21,
+                { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
+            drawHomeHeaderClock(self, dp(405), dp(9), badge_x - dp(50))
+        end
+        guide_targets.rank = { x = badge_x, y = dp(5), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(5), badge_w, dp(44), dp(8), "l")
+        local badge_text_x = badge_x + (badge_w < dp(170) and dp(41) or dp(47))
+        self:text(badge_x + dp(2), dp(8), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 14,
+            { bold = true, align = "center", boxw = dp(36), boxh = dp(34), maxw = dp(36) })
+        self:text(badge_text_x, dp(7), "LV " .. tostring(lv), 14,
+            { bold = true, boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:text(badge_text_x, dp(26), Core.shorten(rank_name, badge_w < dp(170) and 14 or 22), 9,
+            { c = "d", boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:hit(badge_x, dp(5), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        if badge_x >= dp(420) then
+            local quick_x = badge_x - dp(43)
+            guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+            self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+            self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+            self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+        end
+    end
+    self:fill(0, header_h, self.W, 1, "k")
+    end
+
+    local content_x = fullscreen and 0 or M
+    local content_y = fullscreen and 0 or (header_h + dp(3))
+    local content_w = fullscreen and self.W or (self.W - 2 * M)
+    local content_h = fullscreen and self.H or max(dp(180), footer_y - content_y - dp(2))
+    guide_targets.books = { x = content_x, y = content_y, w = content_w, h = content_h }
+
+    -- Pin the three most recently read books at the top, independent of the
+    -- user's chosen sort. The remaining books follow the active filtered order.
+    local recent_ranked = {}
+    for _, record in ipairs(filtered) do recent_ranked[#recent_ranked + 1] = record end
+    table.sort(recent_ranked, function(a, b)
+        local a_time, b_time = tonumber(a.last_read) or 0, tonumber(b.last_read) or 0
+        if a_time ~= b_time then return a_time > b_time end
+        return bcLower(a.title or "") < bcLower(b.title or "")
+    end)
+    local top_books, top_keys = {}, {}
+    local top_count = min(3, #recent_ranked)
+    for i = 1, top_count do
+        top_books[i] = recent_ranked[i]
+        top_keys[recent_ranked[i].book_key] = true
+    end
+    local quick_books = {}
+    for _, record in ipairs(filtered) do
+        if not top_keys[record.book_key] then quick_books[#quick_books + 1] = record end
+    end
+    self._rq_bookshelf_filtered = {}
+    for i = 1, top_count do self._rq_bookshelf_filtered[#self._rq_bookshelf_filtered + 1] = top_books[i] end
+    for _, record in ipairs(quick_books) do self._rq_bookshelf_filtered[#self._rq_bookshelf_filtered + 1] = record end
+
+    -- Artwork is drawn first. It is pre-flattened grayscale, and we explicitly
+    -- keep hardware dithering off to avoid the coarse block artifacts seen on
+    -- some E-Ink controllers with full-screen dither refreshes.
+    self.dithered = false
+    local shelf_art, art_w, art_h = getBookshelfArtworkBuffer(content_w, content_h)
+    art_w, art_h = tonumber(art_w) or content_w, tonumber(art_h) or content_h
+    local art_x = content_x + floor((content_w - art_w) / 2)
+    local art_y = content_y + floor((content_h - art_h) / 2)
+    if shelf_art then
+        self:add{ t = "tree_art", bb = shelf_art, x = floor(art_x), y = floor(art_y), w = floor(art_w), h = floor(art_h) }
+    else
+        self:frame(content_x, content_y, content_w, min(content_h, art_h), dp(8), 1, "w", "m")
+        self:text(content_x + dp(8), content_y + dp(12),
+            self:bcText("Bookshelf artwork could not be loaded", "Không thể tải hình ảnh kệ sách"), 12,
+            { c = "d", boxw = content_w - dp(16), boxh = dp(24), align = "center" })
+    end
+
+    -- Upper long cubby: three recent covers, centered in the three actual bays
+    -- of the revised 1072x1231 background. Keep the covers inside the opening,
+    -- with their lower edges just above the front rail.
+    local top_centers = { 0.202, 0.500, 0.790 }
+    local top_cover_h = min(art_h * 0.198, dp(160), content_w * 0.24)
+    local top_cover_w = top_cover_h / 1.46
+    local top_cover_bottom = art_y + art_h * 0.235
+    for i = 1, top_count do
+        local record = top_books[i]
+        local cx = art_x + art_w * top_centers[i]
+        local cover_x = cx - top_cover_w / 2
+        local cover_y = top_cover_bottom - top_cover_h
+        self:bcAddBookCover3D(record.book_key, cover_x, cover_y, top_cover_w, top_cover_h)
+        local progress = floor((tonumber(record.progress) or 0) + 0.5)
+        if progress > 0 then
+            local badge_w, badge_h = dp(29), dp(17)
+            self:round(cover_x + top_cover_w - badge_w - dp(1), cover_y + dp(2), badge_w, badge_h, dp(4), "k")
+            self:text(cover_x + top_cover_w - badge_w, cover_y + dp(2), tostring(progress) .. "%", 8,
+                { bold = true, c = "w", align = "center", boxw = badge_w - dp(1), boxh = badge_h })
+        end
+        self:hit(cover_x - dp(2), cover_y - dp(2), top_cover_w + dp(4), top_cover_h + dp(5), function()
+            self.bc_selected = record.book_key
+            self:bcOpenBook(record.book_key)
+        end)
+    end
+    guide_targets.bookshelf_top = { x = art_x, y = art_y, w = art_w, h = art_h * 0.32 }
+
+    -- The revised background has exactly two square cubbies. Books are
+    -- grouped into left/right bays; their varied widths and ornaments are
+    -- stable for each title so a refresh never shuffles the display.
+    local middle_shelves = {
+        { x = 0.075, w = 0.285, bottom = 0.638 },
+        { x = 0.645, w = 0.285, bottom = 0.638 },
+    }
+    local middle_capacity = clamp(floor((art_w * middle_shelves[1].w) / dp(20)), 7, 9)
+    -- Lower cubby: one short spine + cover on the left, six tall spines in the
+    -- center, one cover + two short spines on the right (11 titles total).
+    local bottom_capacity = 11
+    local page_size = middle_capacity * #middle_shelves + bottom_capacity
+    self._rq_home_per_page = page_size
+    local pages = max(1, math.ceil(#quick_books / page_size))
+    self.npages = pages
+    self.page = clamp(self.page or 1, 1, pages)
+    local page_first = 1 + (self.page - 1) * page_size
+    local page_last = min(#quick_books, page_first + page_size - 1)
+
+    local spine_tones = { "d", "m", "k", "l", "d", "m", "k", "l" }
+    local function drawSpine(record, x, y, w, h, local_index)
+        w, h = max(dp(5), floor(w)), max(dp(20), floor(h))
+        local seed = bookshelfBookSeed(record, local_index or 1)
+        local pattern = seed % 6 + 1
+        local tone = spine_tones[pattern]
+        local foreground = (tone == "k" or tone == "d") and "w" or "k"
+        local trim = foreground
+        self:round(x, y, w, h, dp(2), tone)
+        -- Side binding highlights and a narrow shadow make each spine look
+        -- like a separate volume rather than a flat vertical bar.
+        self:line(x + dp(1), y + dp(3), x + dp(1), y + h - dp(3), 1, trim)
+        self:line(x + w - dp(2), y + dp(3), x + w - dp(2), y + h - dp(3), 1, "m")
+        if pattern == 1 then
+            self:line(x + dp(3), y + dp(5), x + w - dp(3), y + dp(5), 1, trim)
+            self:line(x + dp(3), y + h - dp(6), x + w - dp(3), y + h - dp(6), 1, trim)
+            self:line(x + dp(4), y + dp(9), x + w - dp(4), y + dp(9), 1, trim)
+        elseif pattern == 2 then
+            self:frame(x + dp(2), y + dp(7), w - dp(4), h - dp(14), dp(2), 1, tone, trim)
+            self:circle(x + w / 2, y + dp(5), max(1, dp(1)), trim)
+        elseif pattern == 3 then
+            self:line(x + dp(3), y + dp(7), x + w - dp(3), y + dp(7), 1, trim)
+            self:line(x + dp(3), y + h * 0.32, x + w - dp(3), y + h * 0.32, 1, trim)
+            self:line(x + dp(3), y + h - dp(7), x + w - dp(3), y + h - dp(7), 1, trim)
+        elseif pattern == 4 then
+            self:frame(x + dp(2), y + dp(5), w - dp(4), h - dp(10), dp(2), 1, tone, trim)
+            self:line(x + dp(3), y + h * 0.20, x + w - dp(3), y + h * 0.20, 1, trim)
+        elseif pattern == 5 then
+            self:line(x + dp(3), y + dp(5), x + w - dp(3), y + dp(5), 1, trim)
+            self:circle(x + w / 2, y + h * 0.18, max(1, dp(2)), trim)
+            self:line(x + dp(3), y + h - dp(5), x + w - dp(3), y + h - dp(5), 1, trim)
+        else
+            self:line(x + dp(3), y + dp(5), x + w - dp(3), y + dp(5), 1, trim)
+            self:line(x + dp(3), y + h * 0.26, x + w - dp(3), y + h * 0.26, 1, trim)
+            self:line(x + dp(3), y + h - dp(5), x + w - dp(3), y + h - dp(5), 1, trim)
+        end
+        local title = tostring(record.title or self:bcText("Untitled book", "Sách chưa có tên"))
+        local label = getBookshelfSpineLabel(title, max(dp(24), h - dp(16)), 8, tone, foreground)
+        if label then
+            local label_w = tonumber(label:getWidth()) or dp(7)
+            local label_h = tonumber(label:getHeight()) or dp(16)
+            self:add{ t = "cover", bb = label, x = floor(x + (w - label_w) / 2),
+                y = floor(y + (h - label_h) / 2), w = label_w, h = label_h }
+        else
+            local fallback = fitCanvasSingleLine(title, h - dp(12), 7, true)
+            self:text(x + (w - dp(8)) / 2, y + dp(4), fallback, 7,
+                { boxw = dp(8), boxh = h - dp(8), align = "center" })
+        end
+        if self.bc_selected == record.book_key then
+            self:frame(x - dp(1), y - dp(1), w + dp(2), h + dp(2), dp(2), 1, tone, "k")
+        end
+        self:hit(x - dp(1), y - dp(1), w + dp(2), h + dp(2), function()
+            self.bc_selected = record.book_key
+            self:bcOpenBook(record.book_key)
+        end)
+    end
+
+    local function drawSpineGroup(group, records_for_group, page_offset)
+        if #records_for_group == 0 then return end
+        local widths, total_w = {}, 0
+        local gap = dp(2)
+        for i, record in ipairs(records_for_group) do
+            local seed = bookshelfBookSeed(record, page_offset + i)
+            local width = dp(13 + (seed % 9))
+            widths[i] = width
+            total_w = total_w + width
+        end
+        total_w = total_w + gap * (#records_for_group - 1)
+        local x0 = group.x + (group.w - total_w) / 2
+        if total_w > group.w then
+            local factor = group.w / total_w
+            x0 = group.x
+            for i = 1, #widths do widths[i] = max(dp(6), floor(widths[i] * factor)) end
+            total_w = 0
+            for _, width in ipairs(widths) do total_w = total_w + width end
+            total_w = total_w + gap * (#widths - 1)
+            x0 = group.x + max(0, (group.w - total_w) / 2)
+        end
+        local x = x0
+        for i, record in ipairs(records_for_group) do
+            local seed = bookshelfBookSeed(record, page_offset + i)
+            local height_base = tonumber(group.height_base) or 0.145
+            local height_variation = tonumber(group.height_variation) or 0.006
+            local height = art_h * (height_base + (seed % 4) * height_variation)
+            height = min(group.bottom - group.top, height)
+            local y = group.bottom - height
+            drawSpine(record, x, y, widths[i], height, page_offset + i)
+            x = x + widths[i] + gap
+        end
+    end
+
+    local middle_first = page_first
+    for shelf_index, def in ipairs(middle_shelves) do
+        local group_records = {}
+        local first = middle_first + (shelf_index - 1) * middle_capacity
+        local last = min(#quick_books, first + middle_capacity - 1, page_last)
+        for index = first, last do group_records[#group_records + 1] = quick_books[index] end
+        local group = {
+            x = art_x + art_w * def.x,
+            w = art_w * def.w,
+            top = art_y + art_h * 0.472,
+            bottom = art_y + art_h * def.bottom,
+            height_base = 0.158,
+            height_variation = 0.003,
+        }
+        drawSpineGroup(group, group_records, first - 1)
+    end
+    guide_targets.bookshelf_spines = { x = art_x + art_w * 0.06, y = art_y + art_h * 0.46,
+        w = art_w * 0.88, h = art_h * 0.20 }
+    guide_targets.shelf = { x = art_x, y = art_y + art_h * 0.44, w = art_w, h = art_h * 0.54 }
+
+    -- Lower long cubby. The supplied PNG already contains two potted plants;
+    -- place covers to either side and book spines in the gaps so the props stay
+    -- visible. The central spine group is taller; outer spines are shorter.
+    local bottom_first = page_first + middle_capacity * #middle_shelves
+    local bottom_last = min(#quick_books, bottom_first + bottom_capacity - 1, page_last)
+    local bottom_items = {}
+    for index = bottom_first, bottom_last do bottom_items[#bottom_items + 1] = quick_books[index] end
+    -- Drop the lower-cubby book baseline by about 1.5 mm so covers and spines
+    -- sit on the shelf surface instead of leaving a visible white gap.
+    local bottom_y = min(art_y + art_h * 0.920 + dp(8), art_y + art_h * 0.940)
+    local bottom_cover_h = min(art_h * 0.200, dp(160))
+    local bottom_cover_w = bottom_cover_h / 1.46
+
+    local function drawBottomCover(record, x_norm, index)
+        if not record then return end
+        local cover_x = art_x + art_w * x_norm
+        local cover_y = bottom_y - bottom_cover_h
+        self:bcAddBookCover3D(record.book_key, cover_x, cover_y, bottom_cover_w, bottom_cover_h)
+        local progress = floor((tonumber(record.progress) or 0) + 0.5)
+        if progress > 0 and bottom_cover_w >= dp(27) then
+            local badge_w, badge_h = dp(23), dp(14)
+            self:round(cover_x + bottom_cover_w - badge_w, cover_y + dp(1), badge_w, badge_h, dp(3), "k")
+            self:text(cover_x + bottom_cover_w - badge_w, cover_y + dp(1), tostring(progress) .. "%", 7,
+                { bold = true, c = "w", align = "center", boxw = badge_w, boxh = badge_h })
+        end
+        self:hit(cover_x - dp(1), cover_y - dp(1), bottom_cover_w + dp(2), bottom_cover_h + dp(3), function()
+            self.bc_selected = record.book_key
+            self:bcOpenBook(record.book_key)
+        end)
+    end
+
+    local function drawShortBottomSpine(record, x_norm, width_norm, index)
+        if not record then return end
+        local seed = bookshelfBookSeed(record, bottom_first + index - 1)
+        local width = min(art_w * width_norm, dp(32 + (seed % 9)))
+        local height = art_h * (0.128 + (seed % 4) * 0.007)
+        drawSpine(record, art_x + art_w * x_norm, bottom_y - height, width, height, bottom_first + index - 1)
+    end
+
+    -- Slot 1: left short spine. Slot 2: left cover. Slots 3-8: six tall,
+    -- varied spines between the two built-in plants. Slot 9: right cover.
+    -- Slots 10-11: two short spines at the far right edge.
+    drawShortBottomSpine(bottom_items[1], 0.078, 0.061, 1)
+    drawBottomCover(bottom_items[2], 0.150, 2)
+
+    local center_items = {}
+    for i = 3, min(8, #bottom_items) do center_items[#center_items + 1] = bottom_items[i] end
+    if #center_items > 0 then
+        drawSpineGroup({
+            x = art_x + art_w * 0.414,
+            w = art_w * 0.171,
+            top = art_y + art_h * 0.700,
+            bottom = bottom_y,
+            height_base = 0.185,
+            height_variation = 0.006,
+        }, center_items, bottom_first + 1)
+    end
+
+    drawBottomCover(bottom_items[9], 0.700, 9)
+    local right_spines = {}
+    for i = 10, min(11, #bottom_items) do right_spines[#right_spines + 1] = bottom_items[i] end
+    if #right_spines > 0 then
+        drawSpineGroup({
+            x = art_x + art_w * 0.872,
+            w = art_w * 0.075,
+            top = art_y + art_h * 0.760,
+            bottom = bottom_y,
+            height_base = 0.128,
+            height_variation = 0.007,
+        }, right_spines, bottom_first + 8)
+    end
+    guide_targets.bookshelf_bottom = { x = art_x + art_w * 0.06, y = art_y + art_h * 0.70,
+        w = art_w * 0.90, h = art_h * 0.225 }
+
+    if not fullscreen then
+    -- Gallery/Tree shared footer, including the filter drawer and page controls.
+    guide_targets.footer = { x = 0, y = footer_y, w = self.W, h = footer_h }
+    self:fill(0, footer_y, self.W, 1, "k")
+    local nav = {
+        { self:bcText("Reader", "Độc giả"), "reader_passport", "book" },
+        { self:bcText("Settings", "Cài đặt"), "home", "gear" },
+    }
+    local custom = bc.nav_plugins or {}
+    for i = 1, min(#custom, 2) do
+        local item = custom[i]
+        nav[#nav + 1] = { item.label or item.plugin, item, Icons.has(item.icon) and item.icon or "book", true }
+    end
+    if #custom > 2 then nav[#nav + 1] = { self:bcText("More", "Thêm"), "navigation_settings", "dots" } end
+    local left_zone, right_zone = dp(84), dp(96)
+    local nav_start, nav_end = left_zone, self.W - right_zone
+    local nav_w = max(dp(32), (nav_end - nav_start) / #nav)
+    local show_nav_labels = bc.show_nav_labels ~= false
+    for i, item in ipairs(nav) do
+        local nx = nav_start + (i - 1) * nav_w
+        if portrait then
+            if show_nav_labels then
+                self:icon(nx + (nav_w - dp(20)) / 2, footer_y + dp(3), dp(20), item[3])
+                self:text(nx + dp(2), footer_y + dp(26), item[1], 10,
+                    { boxw = nav_w - dp(4), boxh = dp(23), align = "center", maxw = nav_w - dp(6) })
+            else
+                local icon_size = dp(29)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        else
+            if show_nav_labels then
+                self:icon(nx + dp(7), footer_y + dp(11), dp(24), item[3])
+                self:text(nx + dp(35), footer_y, item[1], 12, { boxh = footer_h, maxw = nav_w - dp(38) })
+            else
+                local icon_size = dp(30)
+                self:icon(nx + (nav_w - icon_size) / 2, footer_y + (footer_h - icon_size) / 2, icon_size, item[3])
+            end
+        end
+        if i > 1 then self:fill(nx, footer_y + dp(8), 1, footer_h - dp(16), "m") end
+        self:hit(nx, footer_y, nav_w, footer_h, function()
+            if type(item[2]) == "table" then self:bcRunPluginShortcut(item[2])
+            elseif item[2] == "navigation_settings" then self:go("navigation_settings")
+            else
+                if item[2] == "reader_passport" then self.back_screen = "book_collection" end
+                self:go(item[2])
+            end
+        end)
+    end
+    local menu_x, menu_y, menu_w, menu_h = dp(4), footer_y + dp(6), dp(36), dp(42)
+    self:round(menu_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(menu_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(menu_x + dp(7), menu_y + dp(9), dp(22), "pack_reader_controls_profiles")
+    self:hit(menu_x - dp(2), footer_y, menu_w + dp(4), footer_h, function() self:bcPopup("gallery_menu") end)
+    guide_targets.gallery_menu = { x = menu_x - dp(2), y = footer_y, w = menu_w + dp(4), h = footer_h }
+
+    local fullscreen_x = menu_x + menu_w + dp(4)
+    self:round(fullscreen_x, menu_y, menu_w, menu_h, dp(9), "l")
+    self:frame(fullscreen_x, menu_y, menu_w, menu_h, dp(9), 1, "l", "m")
+    self:icon(fullscreen_x + dp(8), menu_y + dp(9), dp(20), "expand")
+    self:hit(fullscreen_x - dp(1), footer_y, menu_w + dp(2), footer_h,
+        function() self:toggleHomeFullscreen("bookshelf") end)
+    guide_targets.bookshelf_fullscreen_toggle = { x = fullscreen_x - dp(1), y = footer_y, w = menu_w + dp(2), h = footer_h }
+    local pager_x = self.W - right_zone + dp(2)
+    local pager_y = footer_y + dp(10)
+    local arrow_w, page_w, pager_h = dp(26), dp(37), dp(34)
+    self:button(pager_x, pager_y, arrow_w, pager_h, "‹", function()
+        if self.page > 1 then self:prevPage() end
+    end, { size = 20, style = self.page > 1 and "outline" or "disabled" })
+    self:text(pager_x + arrow_w, pager_y, tostring(self.page) .. "/" .. tostring(pages), 10,
+        { align = "center", boxw = page_w, boxh = pager_h, c = "d" })
+    self:button(pager_x + arrow_w + page_w, pager_y, arrow_w, pager_h, "›", function()
+        if self.page < pages then self:nextPage() end
+    end, { size = 20, style = self.page < pages and "outline" or "disabled" })
+    guide_targets.gallery_pager = { x = pager_x, y = pager_y, w = arrow_w * 2 + page_w, h = pager_h }
+    else
+        self:drawHomeFullscreenPalette(guide_targets)
+    end
+end
+
+-- Showcase Home: one large hero cover and a full Book Information panel to its right.
+-- All titles after the hero begin in the paged quick shelf. No library or
+-- statistics logic is duplicated; the existing record and KOReader status APIs are reused.
+-- Focus Reading Home: a distraction-free, single-book dashboard. It uses the
+-- same Book Collection record and Core.recordHistory day ledger as every other
+-- ReadQuest screen; the enlarged cover has a restrained low-angle 3D edge.
+function Hub:build_book_collection_focus(keys, records, genres, filtered)
+    local P = self.plugin
+    local guide_targets = {}
+    self._rq_home_guide_targets = guide_targets
+    self._rq_focus_filtered = filtered
+
+    -- Preserve the selected focus title. If it is no longer in the current
+    -- filter, prefer the most recently active unfinished book.
+    local by_key = {}
+    for _, record in ipairs(filtered) do by_key[record.book_key] = record end
+    local hero = self._rq_focus_book_key and by_key[self._rq_focus_book_key] or nil
+    if not hero and self.bc_selected then hero = by_key[self.bc_selected] end
+    if not hero then
+        local candidates = {}
+        for _, record in ipairs(filtered) do
+            if record.status == "currently_reading" or record.status == "paused" then
+                candidates[#candidates + 1] = record
+            end
+        end
+        table.sort(candidates, function(a, b)
+            local at, bt = tonumber(a.last_read) or 0, tonumber(b.last_read) or 0
+            if at ~= bt then return at > bt end
+            return bcLower(a.title or "") < bcLower(b.title or "")
+        end)
+        hero = candidates[1]
+    end
+    if not hero then
+        local candidates = {}
+        for _, record in ipairs(filtered) do
+            local progress = tonumber(record.progress) or 0
+            if progress > 0 and progress < 100 then candidates[#candidates + 1] = record end
+        end
+        table.sort(candidates, function(a, b)
+            local at, bt = tonumber(a.last_read) or 0, tonumber(b.last_read) or 0
+            if at ~= bt then return at > bt end
+            return bcLower(a.title or "") < bcLower(b.title or "")
+        end)
+        hero = candidates[1]
+    end
+    if not hero then
+        for _, record in ipairs(filtered) do
+            if record.status ~= "finished" and record.status ~= "reading_again"
+                and (tonumber(record.progress) or 0) < 100 then
+                hero = record
+                break
+            end
+        end
+    end
+    if not hero then hero = filtered[1] end
+
+    self:drawHomeFullscreenPalette(guide_targets)
+    local W, H = self.W, self.H
+    local M = dp(16)
+    guide_targets.books = { x = 0, y = dp(48), w = W, h = max(dp(1), H - dp(56)) }
+
+    if not hero then
+        local msg = self:bcText("No book is ready for focused reading", "Chưa có sách để đọc tập trung")
+        self:icon((W - dp(42)) / 2, H * 0.38, dp(42), "pack_book_open", "m")
+        self:para(M + dp(8), H * 0.45, W - 2 * (M + dp(8)), msg, 16,
+            { bold = true, align = "center", c = "d" })
+        local hint = self:bcText("Choose a book in another Home layout, then return to Focus Reading.",
+            "Hãy chọn một cuốn sách ở giao diện thư viện khác, sau đó quay lại Đọc siêu tập trung.")
+        self:para(M + dp(12), H * 0.52, W - 2 * (M + dp(12)), hint, 11,
+            { align = "center", c = "d" })
+        return
+    end
+
+    self._rq_focus_book_key = hero.book_key
+    self.bc_selected = hero.book_key
+
+    local total_pages = max(0, tonumber(hero.pages) or 0)
+    local current_page = max(1, tonumber(hero.page) or 1)
+    local progress = clamp(tonumber(hero.progress) or 0, 0, 100)
+    local pages_read
+    if total_pages > 0 then
+        pages_read = progress >= 100 and total_pages or clamp(current_page - 1, 0, total_pages)
+    else
+        pages_read = max(0, current_page - 1)
+    end
+    local remaining = total_pages > 0 and max(0, total_pages - pages_read) or nil
+
+    -- Start date is taken from Book Collection's already-computed first_opened
+    -- timestamp, with the earliest retained session as a compatibility fallback.
+    local first_opened = tonumber(hero.first_opened)
+    if first_opened and first_opened <= 0 then first_opened = nil end
+    local session_list = P.state and P.state.sessions or {}
+    local focus_bc_state = P.getBookCollectionState and P:getBookCollectionState() or {}
+    local focus_reset_at = tonumber(focus_bc_state.ko_reset_at and focus_bc_state.ko_reset_at[hero.book_key]) or 0
+    if first_opened and focus_reset_at > 0 and first_opened <= focus_reset_at then first_opened = nil end
+    local usual_bins, first_session = {}, nil
+    for _, session in ipairs(session_list) do
+        if type(session) == "table" and session.book_key == hero.book_key then
+            local started = tonumber(session.started_at) or tonumber(session.ended_at)
+            local pages = tonumber(session.pages) or 0
+            local seconds = max(0, tonumber(session.seconds) or 0)
+            if started and pages > 0 and (focus_reset_at <= 0 or started > focus_reset_at) then
+                if not first_session or started < first_session then first_session = started end
+                local hour = tonumber(os.date("%H", started)) or 0
+                local bin = floor(hour / 2) -- two-hour windows: 00–02, 02–04, ...
+                local slot = usual_bins[bin] or { score = 0, count = 0 }
+                slot.score = slot.score + max(seconds, 60)
+                slot.count = slot.count + 1
+                usual_bins[bin] = slot
+            end
+        end
+    end
+    if not first_opened then first_opened = first_session end
+    local start_date_text = first_opened and os.date("%d/%m/%Y", first_opened)
+        or self:bcText("Not enough data", "Chưa có dữ liệu")
+
+    -- Determine the most common two-hour start window from this book's real
+    -- reading sessions. Require at least two sessions before calling it usual.
+    local best_bin, best_score, best_count = nil, 0, 0
+    for bin, slot in pairs(usual_bins) do
+        if slot.score > best_score then
+            best_bin, best_score, best_count = bin, slot.score, slot.count
+        end
+    end
+    local usual_time_text = self:bcText("Not enough data", "Chưa đủ dữ liệu")
+    if best_bin ~= nil and best_count >= 2 then
+        local from_hour = best_bin * 2
+        local to_hour = (from_hour + 2) % 24
+        usual_time_text = string.format("%02d:00–%02d:00", from_hour, to_hour)
+    end
+
+    -- Today's per-book count comes from the canonical daily ledger. Session
+    -- history is used only as a fallback when that ledger has no book bucket.
+    local today_key = Core.today_str()
+    local today_pages = 0
+    local today_bucket = P.state and P.state.days and P.state.days[today_key]
+    local today_book = today_bucket and today_bucket.books and today_bucket.books[hero.book_key]
+    if type(today_book) == "table" then
+        today_pages = max(0, tonumber(today_book.pages) or 0)
+    else
+        for _, session in ipairs(session_list) do
+            if type(session) == "table" and session.book_key == hero.book_key then
+                local session_date = session.date
+                local started = tonumber(session.started_at)
+                if not session_date and started then session_date = os.date("%Y-%m-%d", started) end
+                local after_reset = focus_reset_at <= 0
+                    or (started and started > focus_reset_at)
+                    or (not started and session_date and session_date > os.date("%Y-%m-%d", focus_reset_at))
+                if session_date == today_key and after_reset then
+                    today_pages = today_pages + max(0, tonumber(session.pages) or 0)
+                end
+            end
+        end
+    end
+
+    -- Treat the progress gauge and six-row statistics card as one dashboard.
+    -- The same outer inset is used at left/right/bottom and between the cover
+    -- frame and dashboard, so the two pieces read as one balanced block.
+    local dashboard_margin = dp(18)
+    local dashboard_x = dashboard_margin
+    local dashboard_w = max(dp(120), W - dashboard_margin * 2)
+    local panel_bottom = H - dashboard_margin
+    -- Six information rows are deliberately compact: a 24–29 dp rhythm keeps
+    -- the table readable while making the gauge + statistics feel like one
+    -- balanced block rather than a tall boxed panel.
+    local row_h = min(dp(29), max(dp(24), H * 0.20 / 6))
+    local panel_h = row_h * 6
+    local panel_y = panel_bottom - panel_h
+    local gap_to_book = dashboard_margin
+    local book_bottom = panel_y - gap_to_book
+
+    -- Scoreboard title, then book title/author, then one large central cover.
+    local badge_w = min(W * 0.68, dp(290))
+    local badge_h = dp(28)
+    local badge_x = (W - badge_w) / 2
+    local badge_y = dp(54)
+    self:round(badge_x, badge_y, badge_w, badge_h, dp(7), "w")
+    self:frame(badge_x, badge_y, badge_w, badge_h, dp(7), 2, "w", "k")
+    self:icon(badge_x + dp(8), badge_y + dp(6), dp(16), "pack_book_open")
+    self:text(badge_x + dp(29), badge_y, self:bcText("FOCUS READING", "ĐANG ĐỌC TẬP TRUNG"), 12,
+        { bold = true, align = "center", boxw = badge_w - dp(37), boxh = badge_h, maxw = badge_w - dp(37) })
+
+    local title_y = badge_y + badge_h + dp(5)
+    local title_size = H < dp(850) and 13 or 16
+    local title = fitTextBoxLines(tostring(hero.title or ""), W - 2 * M, title_size, 2, true)
+    local title_h = self:para(M, title_y, W - 2 * M, title, title_size,
+        { bold = true, align = "center" })
+    local author = bcRecordAuthor(hero, self:bcText("Unknown author", "Chưa rõ tác giả"))
+    local author_y = title_y + title_h + dp(1)
+    self:text(M, author_y, author, 11,
+        { align = "center", boxw = W - 2 * M, boxh = dp(17), c = "d", maxw = W - 2 * M })
+    local cover_top = author_y + dp(20)
+
+    -- Grow the portrait cover into the space below the title and right down to
+    -- the statistics card. Width remains within the screen, preserving the
+    -- source book aspect ratio at every device size/orientation.
+    local available_cover_h = max(dp(80), book_bottom - cover_top)
+    local max_cover_w = min(W * 0.76, dp(620))
+    local cover_h = min(max(dp(80), available_cover_h - dp(12)), max_cover_w * 1.46)
+    local cover_w = cover_h / 1.46
+    local side_depth = dp(4)
+    local cover_group_w = cover_w + side_depth
+    local cover_x = (W - cover_group_w) / 2
+    local cover_y = book_bottom - cover_h
+    local frame_pad = dp(11)
+    local frame_x = cover_x - frame_pad
+    local frame_y = cover_y - dp(9)
+    local frame_w = cover_w + frame_pad * 2 + side_depth
+    local frame_h = cover_h + dp(18)
+
+    -- Double decorative frame with a visible breathing gap around the jacket.
+    -- The inner border no longer crosses the actual cover edge or its binding.
+    self:frame(frame_x, frame_y, frame_w, frame_h, dp(13), 2, "w", "k")
+    self:frame(frame_x + dp(6), frame_y + dp(6), frame_w - dp(12), frame_h - dp(12), dp(10), 1, "w", "m")
+    local ornament = dp(15)
+    local inset = dp(6)
+    self:line(frame_x - inset, frame_y + ornament, frame_x - inset, frame_y - inset, 1, "k")
+    self:line(frame_x - inset, frame_y - inset, frame_x + ornament, frame_y - inset, 1, "k")
+    self:line(frame_x + frame_w - ornament, frame_y - inset, frame_x + frame_w + inset, frame_y - inset, 1, "k")
+    self:line(frame_x + frame_w + inset, frame_y - inset, frame_x + frame_w + inset, frame_y + ornament, 1, "k")
+    local lower_ornament_y = min(panel_y - dp(7), frame_y + frame_h + inset)
+    self:line(frame_x - inset, frame_y + frame_h - ornament, frame_x - inset, lower_ornament_y, 1, "k")
+    self:line(frame_x - inset, lower_ornament_y, frame_x + ornament, lower_ornament_y, 1, "k")
+    self:line(frame_x + frame_w - ornament, lower_ornament_y, frame_x + frame_w + inset, lower_ornament_y, 1, "k")
+    self:line(frame_x + frame_w + inset, frame_y + frame_h - ornament, frame_x + frame_w + inset, lower_ornament_y, 1, "k")
+
+    -- Subtle low-angle 3D binding: the existing spine/shadow treatment is
+    -- augmented with a thin right-hand side and a shallow page block visible
+    -- under the bottom edge. A wider frame inset keeps these edges distinct.
+    self:bcAddBookCover3D(hero.book_key, cover_x, cover_y, cover_w, cover_h)
+    local underside_y = cover_y + cover_h
+    self:line(cover_x + dp(7), underside_y, cover_x + cover_w + side_depth,
+        underside_y + dp(3), dp(3), "d")
+    self:line(cover_x + dp(10), underside_y + dp(2), cover_x + cover_w + side_depth - dp(2),
+        underside_y + dp(4), 1, "w")
+    self:line(cover_x + cover_w - dp(1), cover_y + dp(5), cover_x + cover_w + side_depth,
+        underside_y + dp(3), dp(2), "d")
+    self:line(cover_x + cover_w, cover_y + dp(10), cover_x + cover_w + side_depth - dp(1),
+        underside_y, 1, "w")
+
+    self:hit(frame_x - dp(2), frame_y - dp(1), frame_w + dp(4), frame_h + dp(4), function()
+        self.bc_selected = hero.book_key
+        self:bcOpenBook(hero.book_key)
+    end)
+    guide_targets.focus_cover = { x = frame_x - dp(2), y = frame_y - dp(1), w = frame_w + dp(4), h = frame_h + dp(4) }
+
+    -- Bottom dashboard: same vertical center for progress ring and detail card.
+    local detail_w = min(dashboard_w * 0.53, dp(410))
+    local gap = dp(12)
+    local gauge_w = max(dp(100), dashboard_w - detail_w - gap)
+    -- The whole left/right span is exactly dashboard_x .. dashboard_x+dashboard_w.
+    local gauge_x = dashboard_x
+    -- Shift the entire six-row information block left by about 1 cm on the
+    -- target E-Ink scale. Keep a measured safety gap from the visible progress
+    -- arc and its caption on narrower screens, so the two dashboard columns
+    -- never collide when KOReader scales the UI differently.
+    local detail_base_x = dashboard_x + gauge_w + gap
+    local planned_gauge_size = min(gauge_w - dp(12), panel_h * 0.88, dp(220))
+    local planned_gauge_radius = min(planned_gauge_size * 0.39, panel_h * 0.37)
+    local gauge_label_extent = dp(73) -- caption width from the gauge center to its right edge
+    local gauge_right_extent = max(planned_gauge_radius, gauge_label_extent)
+    local minimum_detail_x = gauge_x + gauge_w / 2 + gauge_right_extent + dp(2)
+    local desired_detail_shift = dp(36)
+    local safe_detail_shift = max(0, detail_base_x - minimum_detail_x)
+    local detail_shift = min(desired_detail_shift, safe_detail_shift)
+    local detail_x = detail_base_x - detail_shift
+
+    local stats = {
+        { icon = "calendar", label = self:bcText("Today", "Hôm nay"), value = Core.fmtNum(today_pages) .. " " .. self:bcText("Pages", "trang") },
+        { icon = "clock", label = self:bcText("Remaining", "Còn lại"), value = remaining and (Core.fmtNum(remaining) .. " " .. self:bcText("Pages", "trang")) or "—" },
+        { icon = "book", label = self:bcText("Total", "Tổng"), value = total_pages > 0 and (Core.fmtNum(total_pages) .. " " .. self:bcText("Pages", "trang")) or "—" },
+        { icon = "pack_settings_check", label = self:bcText("Read", "Đã đọc"), value = Core.fmtNum(pages_read) .. " " .. self:bcText("Pages", "trang") },
+        { icon = "calendar", label = self:bcText("Start date", "Bắt đầu đọc"), value = start_date_text },
+        { icon = "clock", label = self:bcText("Usual reading time", "Khung giờ hay đọc"), value = usual_time_text },
+    }
+    -- Keep the six rows on a fixed compact rhythm. The old rounded frame around
+    -- this card is intentionally removed; the table now sits cleanly beside
+    -- the progress gauge as one two-column dashboard.
+    for i, item in ipairs(stats) do
+        local ry = panel_y + (i - 1) * row_h
+        local icon_size = min(dp(16), row_h - dp(6))
+        self:icon(detail_x + dp(9), ry + (row_h - icon_size) / 2, icon_size, item.icon)
+        self:text(detail_x + dp(31), ry, item.label, 11,
+            { boxh = row_h, maxw = detail_w * 0.44, c = "d" })
+        self:text(detail_x + detail_w * 0.47, ry, item.value, 11,
+            { align = "right", boxw = detail_w * 0.50 - dp(8), boxh = row_h,
+              maxw = detail_w * 0.50 - dp(8), bold = true })
+        if i < #stats then
+            self:fill(detail_x + dp(9), ry + row_h - 1, detail_w - dp(18), 1, "w")
+        end
+    end
+
+    -- A compact open progress arc is centered vertically alongside the card.
+    local gauge_size = min(gauge_w - dp(12), panel_h * 0.88, dp(220))
+    local radius = min(gauge_size * 0.39, panel_h * 0.37)
+    local cx = gauge_x + gauge_w / 2
+    local cy = panel_y + panel_h * 0.43
+    local start_deg, sweep_deg, segments = 135, 270, 40
+    local function arcPoint(deg)
+        local rad = math.rad(deg)
+        return cx + math.cos(rad) * radius, cy + math.sin(rad) * radius
+    end
+    local prev_x, prev_y
+    for i = 0, segments do
+        local px, py = arcPoint(start_deg + sweep_deg * i / segments)
+        if prev_x then self:line(prev_x, prev_y, px, py, dp(6), "m") end
+        prev_x, prev_y = px, py
+    end
+    local progress_segments = floor(segments * progress / 100 + 0.5)
+    prev_x, prev_y = nil, nil
+    for i = 0, progress_segments do
+        local px, py = arcPoint(start_deg + sweep_deg * i / segments)
+        if prev_x then self:line(prev_x, prev_y, px, py, dp(6), "k") end
+        prev_x, prev_y = px, py
+    end
+    self:icon(cx - dp(10), cy - dp(31), dp(20), "trophy")
+    self:text(cx - gauge_w / 2, cy - dp(10), tostring(floor(progress + 0.5)) .. "%", 29,
+        { bold = true, align = "center", boxw = gauge_w, boxh = dp(43), maxw = gauge_w })
+    local label_y = panel_y + panel_h - dp(25)
+    self:icon(cx - dp(52), label_y + dp(1), dp(16), "pack_tab_stats")
+    self:text(cx - dp(29), label_y, self:bcText("Reading progress", "TIẾN ĐỘ ĐỌC"), 10,
+        { bold = true, align = "center", boxw = dp(102), boxh = dp(19), maxw = dp(102) })
+end
+
+function Hub:build_book_collection_showcase(keys, records, genres, filtered)
+    local P, bc = self.plugin, self:bcState()
+    local guide_targets = {}
+    self._rq_home_guide_targets = guide_targets
+    local portrait = self.W <= self.H * 1.05
+    local M = dp(5)
+    local header_h = dp(54)
+    local footer_h = portrait and dp(54) or dp(48)
+    local footer_y = self.H - footer_h
+    guide_targets.header = { x = 0, y = 0, w = self.W, h = header_h }
+
+    -- Shared ReadQuest header: title, clock, reader rank, Quick Controls and Palette.
+    self:fill(0, 0, self.W, header_h, "w")
+    self:icon(M + dp(4), dp(12), dp(29), "book")
+    local passport_mode = P.isReaderPassportMode and P:isReaderPassportMode() or false
+    local lv, rank_index, rank_name
+    if passport_mode then
+        local passport_status = P:getReaderPassportStatus(keys, records) or {}
+        lv = tonumber(passport_status.rank) or 0
+        rank_index = tonumber(passport_status.rank_index) or 1
+        rank_name = passport_status.name or self:bcText("New reader", "Người mới bắt đầu")
+    else
+        lv = Core.levelInfo(P.state.exp)
+        rank_index = Core.titleIndex(lv)
+        rank_name = I18N.titleName(self:lang(), rank_index)
+    end
+    local palette_w, palette_h = dp(36), dp(38)
+    local palette_x = self.W - M - palette_w
+    self:round(palette_x, dp(7), palette_w, palette_h, dp(9), "l")
+    self:frame(palette_x, dp(7), palette_w, palette_h, dp(9), 1, "l", "m")
+    self:icon(palette_x + dp(8), dp(15), dp(20), "pack_settings_palette")
+    self:hit(palette_x, dp(5), palette_w, dp(42), function() self:bcPopup("home_style") end)
+    guide_targets.layouts = { x = palette_x, y = dp(5), w = palette_w, h = dp(42) }
+
+    if portrait then
+        local badge_w = dp(130)
+        local badge_x = palette_x - dp(5) - badge_w
+        local quick_x = badge_x - dp(43)
+        local title_w = max(dp(92), min(self.W - dp(328), quick_x - dp(62)))
+        self:text(dp(53), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(27), maxw = title_w })
+        self:text(dp(53), dp(26), self:bcText("Details", "Details"), 13,
+            { boxh = dp(22), c = "d", maxw = title_w })
+        guide_targets.rank = { x = badge_x, y = dp(4), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(4), badge_w, dp(44), dp(8), "l")
+        self:text(badge_x + dp(2), dp(7), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 13,
+            { bold = true, align = "center", boxw = dp(34), boxh = dp(34), maxw = dp(34) })
+        self:text(badge_x + dp(39), dp(6), "LV " .. tostring(lv), 12,
+            { bold = true, boxh = dp(17), maxw = badge_w - dp(44) })
+        self:text(badge_x + dp(39), dp(25), Core.shorten(rank_name, 15), 8,
+            { c = "d", boxh = dp(17), maxw = badge_w - dp(44) })
+        self:hit(badge_x, dp(4), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+        drawHomeHeaderClock(self, dp(185), dp(9), quick_x - dp(7))
+        self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+        self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+        self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+    else
+        local badge_w = self.W < dp(700) and dp(152) or dp(200)
+        local badge_x = palette_x - dp(5) - badge_w
+        if badge_x < dp(430) then
+            local title_w = max(dp(100), badge_x - dp(66))
+            self:text(dp(54), dp(1), "ReadQuest", 18, { bold = true, boxh = dp(25), maxw = title_w })
+            self:text(dp(54), dp(26), self:bcText("Details", "Details"), 12,
+                { c = "d", boxh = dp(20), maxw = title_w })
+            drawHomeHeaderClock(self, dp(185), dp(9), badge_x - dp(50))
+        else
+            self:text(dp(54), 0, "ReadQuest", 22, { bold = true, boxh = header_h, maxw = dp(145) })
+            self:fill(dp(210), dp(10), 2, dp(34), "k")
+            self:text(dp(230), 0, self:bcText("Details", "Details"), 21,
+                { bold = true, boxh = header_h, maxw = badge_x - dp(294) })
+            drawHomeHeaderClock(self, dp(405), dp(9), badge_x - dp(50))
+        end
+        guide_targets.rank = { x = badge_x, y = dp(5), w = badge_w, h = dp(44) }
+        self:round(badge_x, dp(5), badge_w, dp(44), dp(8), "l")
+        local badge_text_x = badge_x + (badge_w < dp(170) and dp(41) or dp(47))
+        self:text(badge_x + dp(2), dp(8), tostring(rankStarScore(rank_index, passport_mode and 16 or #Core.TITLES)) .. "★", 14,
+            { bold = true, align = "center", boxw = dp(36), boxh = dp(34), maxw = dp(36) })
+        self:text(badge_text_x, dp(7), "LV " .. tostring(lv), 14,
+            { bold = true, boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:text(badge_text_x, dp(26), Core.shorten(rank_name, badge_w < dp(170) and 14 or 22), 9,
+            { c = "d", boxh = dp(18), maxw = badge_x + badge_w - badge_text_x - dp(5) })
+        self:hit(badge_x, dp(5), badge_w, dp(44), function()
+            self.rank_popup = true
+            self.quick_controls_open = false
+            self:refresh("ui")
+        end)
+        if badge_x >= dp(420) then
+            local quick_x = badge_x - dp(43)
+            guide_targets.quick_controls = { x = quick_x, y = dp(5), w = dp(40), h = dp(42) }
+            self:round(quick_x, dp(7), dp(37), dp(37), dp(9), "l")
+            self:icon(quick_x + dp(7), dp(14), dp(23), "sliders")
+            self:hit(quick_x, dp(5), dp(40), dp(42), function() self:openQuickControls() end)
+        end
+    end
+    self:fill(0, header_h, self.W, 1, "k")
+
+    local content_x, content_y = M, header_h + dp(3)
+    local content_w = self.W - 2 * M
+    local content_h = max(dp(160), footer_y - content_y - dp(2))
+    guide_targets.books = { x = content_x, y = content_y, w = content_w, h = content_h }
+
+    -- Identify recent titles inside the active filter, irrespective of the
+    -- sort selected for Classic/Gallery/Tree/Showcase.
+    local recent = {}
+    for _, record in ipairs(filtered) do recent[#recent + 1] = record end
+    table.sort(recent, function(a, b)
+        local at, bt = tonumber(a.last_read) or 0, tonumber(b.last_read) or 0
+        if at ~= bt then return at > bt end
+        return bcLower(a.title or "") < bcLower(b.title or "")
+    end)
+    self._rq_showcase_filtered = recent
+    -- Only book #1 is featured in the main stage. All later titles, including
+    -- book #2, join the same quick-shelf sequence below.
+    local featured_count = min(1, #recent)
+
+    local shelf_gap, stage_gap = dp(4), dp(8)
+    local quick_h = min(dp(136), max(dp(88), floor(content_h * 0.265)))
+    local stage_h = max(dp(130), content_h - quick_h - stage_gap)
+    local hero_w = (content_w - dp(7)) * 0.60
+    local right_x = content_x + hero_w + dp(7)
+    local right_w = max(dp(50), content_w - hero_w - dp(7))
+
+    -- The quick shelf begins at book #2. Its available width determines
+    -- whether the device shows five, four or three covers at a time.
+    local capacity = 5
+    if (content_w - shelf_gap * (capacity - 1)) / capacity < dp(70) then capacity = 4 end
+    if (content_w - shelf_gap * (capacity - 1)) / capacity < dp(64) then capacity = 3 end
+    local quick_area_h = max(dp(24), content_h - stage_h - stage_gap)
+    local hide_quick_shelf_metadata = P.state and P.state.cfg
+        and P.state.cfg.hide_book_grid_metadata == true
+    local show_quick_shelf_metadata = not hide_quick_shelf_metadata and quick_area_h >= dp(58)
+    -- When labels are visible, reserve a compact two-line caption area below
+    -- each small cover. Hiding metadata gives the covers their full height back.
+    local quick_label_h = show_quick_shelf_metadata and dp(25) or 0
+    local quick_cover_area_h = max(dp(18), quick_area_h - quick_label_h)
+    local quick_cell_w = (content_w - shelf_gap * (capacity - 1)) / capacity
+    local quick_cover_w = min(quick_cell_w - dp(4), (quick_cover_area_h - dp(5)) / 1.46)
+    quick_cover_w = max(dp(18), quick_cover_w)
+    local quick_cover_h = quick_cover_w * 1.46
+
+    local hero = recent[1]
+    local hero_rect = nil
+    if hero then
+        local hero_box_w, hero_box_h = hero_w - dp(3), stage_h - dp(3)
+        local hero_x = content_x + (hero_w - hero_box_w) / 2
+        local hero_y = content_y + (stage_h - hero_box_h) / 2
+        self:bcAddBookCover3D(hero.book_key, hero_x, hero_y, hero_box_w, hero_box_h)
+        hero_rect = self._rq_book_cover_regions and self._rq_book_cover_regions[hero.book_key]
+        local pct = floor((tonumber(hero.progress) or 0) + 0.5)
+        if hero_rect and pct > 0 then
+            local badge_w, badge_h = dp(38), dp(20)
+            self:round(hero_rect.x + hero_rect.w - badge_w - dp(3), hero_rect.y + dp(4), badge_w, badge_h, dp(5), "k")
+            self:text(hero_rect.x + hero_rect.w - badge_w - dp(2), hero_rect.y + dp(4), tostring(pct) .. "%", 9,
+                { bold = true, c = "w", align = "center", boxw = badge_w - dp(2), boxh = badge_h })
+        end
+        self:hit(hero_x, hero_y, hero_box_w, hero_box_h, function()
+            self.bc_selected = hero.book_key
+            self:bcOpenBook(hero.book_key)
+        end)
+        guide_targets.showcase_featured = { x = hero_x, y = hero_y, w = hero_box_w, h = hero_box_h }
+
+        -- Full-height, borderless Book Information panel. Its top and bottom
+        -- align with the hero cover. Advanced metadata visibility is reserved
+        -- for the captions beneath the smaller Quick Shelf covers.
+        local panel_x, panel_y, panel_w, panel_h = right_x, hero_y, right_w, hero_box_h
+        local panel_pad = dp(4)
+        local inner_x = panel_x + panel_pad
+        local inner_w = max(dp(20), panel_w - panel_pad * 2)
+        -- The Advanced metadata preference belongs to the small Quick Shelf
+        -- captions, never to the featured book's title or author.
+        -- The seven action buttons retain their existing sizing and layout.
+        local action_row_h = dp(50)
+        local action_rows_h = action_row_h * 2 + dp(1)
+        local action_top = panel_y + panel_h - action_rows_h - dp(2)
+        local info_y = panel_y + dp(2)
+
+        -- The panel begins directly with the featured book's title; the
+        -- redundant "Book information" heading is intentionally omitted.
+        -- Long titles are measured and shortened to no more than three lines.
+        local title_size = panel_h >= dp(260) and 24 or 19
+        local hero_title = fitTextBoxLines(tostring(hero.title or ""), inner_w,
+            title_size, 3, true)
+        local title_h = self:para(inner_x, info_y, inner_w, hero_title,
+            title_size, { bold = true, align = "left" })
+        info_y = info_y + title_h + dp(3)
+        local author = bcRecordAuthor(hero, self:bcText("Unknown author", "Chưa rõ tác giả"))
+        if info_y + dp(22) < action_top then
+            self:text(inner_x, info_y, author, 14, { c = "d", boxh = dp(19), maxw = inner_w })
+            info_y = info_y + dp(20)
+        end
+
+        -- Reading data reuses the same Book Collection record as Book Details;
+        -- this is a presentation-only enlargement with no new file/DB reads.
+        local progress = clamp(tonumber(hero.progress) or 0, 0, 100)
+        local page = max(1, tonumber(hero.page) or 1)
+        local total_pages = max(0, tonumber(hero.pages) or 0)
+        local pages_text = total_pages > 0
+            and (tostring(min(page, total_pages)) .. "/" .. tostring(total_pages) .. " " .. self:bcText("pages", "trang"))
+            or (tostring(page) .. " " .. self:bcText("pages", "trang"))
+        self:fill(inner_x, info_y, inner_w, 1, "m")
+        info_y = info_y + dp(6)
+        self:icon(inner_x, info_y + dp(1), dp(21), "star")
+        self:text(inner_x + dp(25), info_y, tostring(floor(progress + 0.5)) .. "%  ·  " .. pages_text, 14,
+            { bold = true, boxh = dp(22), maxw = inner_w - dp(25) })
+        info_y = info_y + dp(23)
+        self:bar(inner_x, info_y, inner_w, dp(10), progress / 100)
+        info_y = info_y + dp(14)
+
+        local function infoLine(icon, label, value)
+            -- Six compact metadata rows: reduced vertical pitch and icon size
+            -- prevent the date/format lines from looking excessively spaced.
+            local row_h = dp(22)
+            if info_y + row_h > action_top - dp(2) then return false end
+            self:icon(inner_x, info_y + dp(3), dp(15), icon)
+            local label_w = min(dp(94), inner_w * 0.37)
+            self:text(inner_x + dp(20), info_y, label, 12,
+                { c = "d", boxh = row_h, maxw = label_w })
+            self:text(inner_x + dp(23) + label_w, info_y, value or "—", 12,
+                { boxh = row_h, maxw = max(dp(20), inner_w - label_w - dp(25)) })
+            info_y = info_y + row_h
+            return true
+        end
+        infoLine("clock", self:bcText("Time", "Thời gian đọc"), Core.fmtTimeShort(hero.seconds or 0, self:lang()))
+        infoLine("calendar", self:bcText("Started", "Bắt đầu đọc"), hero.first_opened and bcFormatDate(hero.first_opened) or "—")
+        infoLine("clock", self:bcText("Last read", "Đọc gần nhất"), (tonumber(hero.last_read) or 0) > 0 and bcFormatDate(hero.last_read) or "—")
+        infoLine("calendar", self:bcText("Finished", "Hoàn thành"), hero.finished_date and bcFormatDate(hero.finished_date) or "—")
+        infoLine("book", self:bcText("File size", "Dung lượng"), bcFormatSize(hero.file_size))
+
+        local file_format = tostring(hero.file_format or ""):lower():gsub("^%.", "")
+        if file_format == "" then
+            local file_path = tostring(hero.book_key or hero.path or "")
+            file_format = tostring(file_path:match("%.([^%.%/\\]+)$") or ""):lower()
+        end
+        infoLine("book", self:bcText("File format", "Định dạng"), file_format ~= "" and file_format:upper() or "—")
+
+        local series_label = tostring(hero.series or "")
+        if series_label ~= "" and hero.series_index and hero.series_total then
+            series_label = series_label .. " (" .. tostring(hero.series_index) .. "/" .. tostring(hero.series_total) .. ")"
+        end
+        if series_label ~= "" then infoLine("book", self:bcText("Series", "Bộ sách"), series_label) end
+        if type(hero.plan) == "table" and hero.plan.deadline then
+            infoLine("calendar", self:bcText("Due", "Hạn kế hoạch"), tostring(hero.plan.deadline))
+        end
+
+        local description = tostring(hero.description or "")
+        description = description:gsub("<[^>]->", " "):gsub("&nbsp;", " "):gsub("&amp;", "&")
+            :gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("%s+", " ")
+            :gsub("^%s+", ""):gsub("%s+$", "")
+        if description ~= "" and info_y + dp(28) < action_top then
+            self:fill(inner_x, info_y, inner_w, 1, "m")
+            info_y = info_y + dp(4)
+            self:text(inner_x, info_y, self:bcText("Description", "Mô tả tóm tắt"), 14,
+                { bold = true, boxh = dp(22), maxw = inner_w })
+            info_y = info_y + dp(22)
+            local remaining_h = max(dp(24), action_top - info_y - dp(2))
+            local max_chars = clamp(floor((inner_w / dp(8.8)) * (remaining_h / dp(20)) * 0.92), 32, 260)
+            if #description > max_chars then description = description:sub(1, max_chars - 1) .. "…" end
+            self:para(inner_x, info_y, inner_w, description, 13, { c = "d" })
+        elseif description == "" then
+            local tags = {}
+            for _, tag in ipairs(hero.tags or {}) do
+                if type(tag) == "string" and tag ~= "" then tags[#tags + 1] = tag end
+            end
+            for tag in tostring(hero.keywords or ""):gmatch("[^,;]+") do
+                tag = tag:gsub("^%s+", ""):gsub("%s+$", "")
+                if tag ~= "" then tags[#tags + 1] = tag end
+            end
+            if #tags > 0 and info_y + dp(18) < action_top then
+                self:fill(inner_x, info_y, inner_w, 1, "m")
+                info_y = info_y + dp(4)
+                self:text(inner_x, info_y, self:bcText("Tags", "Thẻ"), 14,
+                    { bold = true, boxh = dp(22), maxw = inner_w })
+                info_y = info_y + dp(22)
+                local tag_text = table.concat(tags, " · ")
+                local remaining_h = max(dp(20), action_top - info_y - dp(2))
+                local max_chars = clamp(floor((inner_w / dp(8.5)) * (remaining_h / dp(19)) * 0.9), 16, 120)
+                if #tag_text > max_chars then tag_text = tag_text:sub(1, max_chars - 1) .. "…" end
+                self:para(inner_x, info_y, inner_w, tag_text, 13, { c = "d" })
+            end
+        end
+
+        -- Seven compact square icon actions, matching the Book Details screen.
+        -- Native KOReader APIs are used for Pause, Reset and Finished so their
+        -- status semantics and Reset confirmation remain exactly the same.
+        local bc_state = self:bcState()
+        local is_favorite = type(bc_state.favorites) == "table" and bc_state.favorites[hero.book_key] == true
+        local is_hidden = hero.hidden == true
+        local ko_status = hero._ko_book_status
+        local filemanagerutil_ok, filemanagerutil = pcall(require, "apps/filemanager/filemanagerutil")
+
+        local function refreshAfterKOReaderBookAction()
+            local _, native_status = P:getKOReaderBookState(hero.book_key)
+            local state = P:getBookCollectionState()
+            local saved = state.books[hero.book_key]
+            if type(saved) == "table" and native_status ~= "complete" and saved.manual_finished_at then
+                saved.manual_finished_at = nil
+                P.dirty = true
+                P:save()
+            end
+            P._rq_bc_records_cache = nil
+            P._rq_bc_render_indexes = nil
+            if P._rq_doc_progress_cache then P._rq_doc_progress_cache[hero.book_key] = nil end
+            if P._rq_bc_metadata_cache then P._rq_bc_metadata_cache[hero.book_key] = nil end
+            self._rq_bc_filtered_cache = nil
+            self._rq_bc_records_cache = nil
+            self._rq_showcase_filtered = nil
+            self.bc_selected = hero.book_key
+            self.page = 1
+            self:refresh("ui")
+        end
+
+        local native_reset_button
+        if filemanagerutil_ok and type(filemanagerutil.genResetSettingsButton) == "function" then
+            local reset_ok, reset_button = pcall(filemanagerutil.genResetSettingsButton,
+                hero.book_key, refreshAfterKOReaderBookAction)
+            if reset_ok and type(reset_button) == "table" then native_reset_button = reset_button end
+        end
+
+        local function applyNativeBookStatus(target_status)
+            if not filemanagerutil_ok or type(filemanagerutil.genStatusButtonsRow) ~= "function" then
+                self:bcNotify(self:bcText("This KOReader action is not available.", "Thao tác KOReader này hiện không khả dụng."))
+                return
+            end
+            local ok, native_buttons = pcall(filemanagerutil.genStatusButtonsRow,
+                hero.book_key, refreshAfterKOReaderBookAction)
+            if not ok or type(native_buttons) ~= "table" then
+                self:bcNotify(self:bcText("KOReader action failed: ", "Thao tác KOReader thất bại: ") .. tostring(native_buttons))
+                return
+            end
+            local status_index = ({ abandoned = 2, complete = 3 })[target_status]
+            local native_button = status_index and native_buttons[status_index] or nil
+            if not native_button or type(native_button.callback) ~= "function" then return end
+            local state = P:getBookCollectionState()
+            state.books[hero.book_key] = state.books[hero.book_key] or {}
+            local saved = state.books[hero.book_key]
+            saved.manual_finished_at = target_status == "complete" and os.time() or nil
+            P.dirty = true
+            P:save()
+            local action_ok, action_err
+            if native_button.enabled == false then
+                if target_status ~= ko_status and filemanagerutil.saveSummary then
+                    local doc_ok, DocSettings = pcall(require, "docsettings")
+                    local list_ok, BookList = pcall(require, "ui/widget/booklist")
+                    if doc_ok and list_ok then
+                        action_ok, action_err = pcall(function()
+                            local doc_settings = DocSettings:open(hero.book_key)
+                            local summary = doc_settings:readSetting("summary") or {}
+                            summary.status = target_status
+                            filemanagerutil.saveSummary(doc_settings, summary)
+                            BookList.setBookInfoCacheProperty(hero.book_key, "status", target_status)
+                            refreshAfterKOReaderBookAction()
+                        end)
+                    end
+                end
+                if action_ok == nil then
+                    saved.manual_finished_at = nil
+                    P.dirty = true
+                    P:save()
+                    return
+                end
+            else
+                action_ok, action_err = pcall(native_button.callback)
+            end
+            if not action_ok then
+                saved.manual_finished_at = nil
+                P.dirty = true
+                P:save()
+                self:bcNotify(self:bcText("KOReader action failed: ", "Thao tác KOReader thất bại: ") .. tostring(action_err))
+            end
+        end
+
+        local function resetNativeBookStatus()
+            if not native_reset_button then
+                self:bcNotify(self:bcText("This KOReader action is not available.", "Thao tác KOReader này hiện không khả dụng."))
+                return
+            end
+            if native_reset_button.enabled == false or type(native_reset_button.callback) ~= "function" then
+                self:bcNotify(self:bcText("Nothing to reset for this book.", "Sách này không có dữ liệu cần đặt lại."))
+                return
+            end
+            local ok, err = pcall(native_reset_button.callback)
+            if not ok then self:bcNotify(self:bcText("KOReader action failed: ", "Thao tác KOReader thất bại: ") .. tostring(err)) end
+        end
+
+        local action_items = {
+            { icon = is_favorite and "heart" or "heart_outline", label = self:bcText("Like", "Thích"), active = is_favorite,
+                run = function()
+                    P:toggleBookCollectionFlag(hero.book_key, "favorites")
+                    P._rq_bc_records_cache = nil; P._rq_bc_render_indexes = nil
+                    if P._rq_bc_metadata_cache then P._rq_bc_metadata_cache[hero.book_key] = nil end
+                    self.bc_selected = hero.book_key
+                    self:refresh("ui")
+                end },
+            { icon = "pack_settings_pause", label = self:bcText("Pause", "Tạm dừng"), active = ko_status == "abandoned",
+                run = function() applyNativeBookStatus("abandoned") end },
+            { icon = "rotate", label = self:bcText("Reset", "Đặt lại"), active = false,
+                disabled = not (native_reset_button and native_reset_button.enabled ~= false),
+                run = resetNativeBookStatus },
+            { icon = "pack_settings_book_check", label = self:bcText("Finished", "Hoàn thành"), active = ko_status == "complete",
+                run = function() applyNativeBookStatus("complete") end },
+            { icon = "pack_folder", label = self:bcText("Collections", "Bộ sưu tập"), active = false,
+                run = function() self.bc_selected = hero.book_key; self:bcPopup("membership") end },
+            { icon = is_hidden and "eye" or "eye_off", label = is_hidden and self:bcText("Show", "Hiện") or self:bcText("Hide", "Ẩn"), active = is_hidden,
+                run = function()
+                    if is_hidden then P:restoreBookToCollection(hero.book_key) else P:removeBookFromCollection(hero.book_key) end
+                    self.bc_selected = hero.book_key
+                    self.bc_tab = "collection"
+                    self.bc_genre, self.bc_author, self.bc_series, self.bc_custom_collection, self.bc_custom_folder = nil, nil, nil, nil, nil
+                    self.bc_search = nil
+                    self.page = 1
+                    self:refresh("ui")
+                end },
+            { icon = "trash", label = self:bcText("Delete", "Xóa sách"), active = false,
+                run = function()
+                    self:bcConfirm(self:bcText("Delete this book file from the device? This cannot be undone.",
+                        "Xóa tệp sách này khỏi thiết bị? Thao tác này không thể hoàn tác."), function()
+                        local ok, err = P:deleteBookCollectionFile(hero.book_key)
+                        if not ok then
+                            self:bcNotify(err or self:bcText("Could not delete the book.", "Không thể xóa sách."))
+                            return
+                        end
+                        self.bc_selected = nil
+                        self.bc_scan_done = false
+                        self.bc_popup = nil
+                        self.page = 1
+                        self:go("book_collection")
+                        self:bcNotify(self:bcText("Book file deleted from the device.", "Đã xóa tệp sách khỏi thiết bị."))
+                    end, nil, self:bcText("Delete", "Xóa"), self:bcText("Cancel", "Hủy"),
+                        self:bcText("Delete book file", "Xóa tệp sách"))
+                end },
+        }
+        -- Flat icon-action grid: no rounded boxes or button outlines. Thin
+        -- horizontal/vertical separators define the seven tap targets instead.
+        -- The original action icon size is retained; labels are doubled (7→14).
+        local action_start_y = action_top
+        local row_h = action_row_h
+        local first_row_items, second_row_items = 4, 3
+        self:fill(inner_x, action_start_y + row_h, inner_w, 1, "m")
+        local function drawActionCell(item, bx, by, cell_w, cell_h)
+            local disabled = item.disabled == true
+            local icon_size = dp(18)
+            local icon_x = bx + (cell_w - icon_size) / 2
+            self:icon(icon_x, by + dp(2), icon_size, item.icon,
+                disabled and "d" or (item.active and "k" or "k"))
+            self:text(bx + dp(2), by + dp(24), item.label, 14,
+                { align = "center", boxw = cell_w - dp(4), boxh = dp(22), maxw = cell_w - dp(4),
+                    c = disabled and "d" or "k", bold = item.active })
+            self:hit(bx, by, cell_w, cell_h, not disabled and item.run or function()
+                self:bcNotify(self:bcText("This action is not available.", "Thao tác này hiện không khả dụng."))
+            end)
+        end
+        for i = 1, first_row_items do
+            local item = action_items[i]
+            local cell_w = inner_w / first_row_items
+            local bx = inner_x + (i - 1) * cell_w
+            if i > 1 then self:fill(floor(bx), action_start_y + dp(5), 1, row_h - dp(10), "m") end
+            drawActionCell(item, bx, action_start_y, cell_w, row_h)
+        end
+        for i = 1, second_row_items do
+            local item = action_items[first_row_items + i]
+            local cell_w = inner_w / second_row_items
+            local bx = inner_x + (i - 1) * cell_w
+            if i > 1 then self:fill(floor(bx), action_start_y + row_h + dp(5), 1, row_h - dp(10), "m") end
+            drawActionCell(item, bx, action_start_y + row_h + dp(1), cell_w, row_h)
+        end
+        guide_targets.showcase_hero_metadata = { x = panel_x, y = panel_y, w = panel_w, h = panel_h }
+    end
+
+    -- Every book after the single featured hero joins the quick-shelf sequence.
+    self._rq_home_per_page = capacity
+    local quick_count = max(0, #recent - featured_count)
+    local pages = max(1, math.ceil(quick_count / capacity))
+    self.npages = pages
+    self.page = clamp(self.page or 1, 1, pages)
+    local quick_first = featured_count + 1 + (self.page - 1) * capacity
+    local quick_last = min(#recent, quick_first + capacity - 1)
+    local quick_y = content_y + stage_h + stage_gap
+    local count = max(0, quick_last - quick_first + 1)
+    local cell_gap = shelf_gap
+    local cell_w = count > 0 and (content_w - cell_gap * (count - 1)) / count or 0
+    local row_w = count * cell_w + max(0, count - 1) * cell_gap
+    local row_x = content_x + (content_w - row_w) / 2
+    for slot = 1, count do
+        local record = recent[quick_first + slot - 1]
+        local cell_x = row_x + (slot - 1) * (cell_w + cell_gap)
+        local cover_w = quick_cover_w
+        local cover_h = quick_cover_h
+        local cover_x = cell_x + (cell_w - cover_w) / 2
+        local cover_y = quick_y + (quick_cover_area_h - cover_h) / 2
+        self:bcAddBookCover3D(record.book_key, cover_x, cover_y, cover_w, cover_h)
+        if show_quick_shelf_metadata then
+            local caption_y = quick_y + quick_area_h - quick_label_h
+            local title = fitCanvasSingleLine(record.title or "", cell_w - dp(6), 9, true)
+            local author = fitCanvasSingleLine(
+                bcRecordAuthor(record, self:bcText("Unknown author", "Chưa rõ tác giả")),
+                cell_w - dp(6), 8, false)
+            self:text(cell_x + dp(2), caption_y, title, 9,
+                { bold = true, align = "center", boxw = cell_w - dp(4),
+                    boxh = dp(13), maxw = cell_w - dp(6) })
+            self:text(cell_x + dp(2), caption_y + dp(12), author, 8,
+                { c = "d", align = "center", boxw = cell_w - dp(4),
+                    boxh = dp(11), maxw = cell_w - dp(6) })
+        end
+        local cover_rect = self._rq_book_cover_regions and self._rq_book_cover_regions[record.book_key]
+        local pct = floor((tonumber(record.progress) or 0) + 0.5)
+        if cover_rect and pct > 0 and cover_rect.w >= dp(40) then
+            local badge_w, badge_h = dp(30), dp(17)
+            self:round(cover_rect.x + cover_rect.w - badge_w - dp(2), cover_rect.y + dp(2), badge_w, badge_h, dp(4), "k")
+            self:text(cover_rect.x + cover_rect.w - badge_w - dp(1), cover_rect.y + dp(2), tostring(pct) .. "%", 8,
+                { bold = true, c = "w", align = "center", boxw = badge_w - dp(2), boxh = badge_h })
+        end
+        self:hit(cell_x, quick_y, cell_w, quick_area_h, function()
+            self.bc_selected = record.book_key
+            self:bcOpenBook(record.book_key)
+        end)
+    end
+    guide_targets.showcase_quick_shelf = { x = content_x, y = quick_y, w = content_w, h = quick_area_h }
+    guide_targets.shelf = guide_targets.showcase_quick_shelf
+
+    -- Gallery/Tree-style footer: the Library control remains bottom-left,
+    -- existing navigation plugins stay centered, and page arrows sit right.
+    guide_targets.footer = { x = 0, y = footer_y, w = self.W, h = footer_h }
+    self:fill(0, footer_y, self.W, 1, "k")
+    local nav = {
+        { self:bcText("Reader", "Độc giả"), "reader_passport", "book" },
+        { self:bcText("Settings", "Cài đặt"), "home", "gear" },
+    }
+    local custom = bc.nav_plugins or {}
+    for i = 1, min(#custom, 2) do
+        local item = custom[i]
+        nav[#nav + 1] = { item.label or item.plugin, item, Icons.has(item.icon) and item.icon or "book", true }
+    end
+    if #custom > 2 then nav[#nav + 1] = { self:bcText("More", "Thêm"), "navigation_settings", "dots" } end
+
     local left_zone, right_zone = dp(44), dp(96)
     local nav_start, nav_end = left_zone, self.W - right_zone
     local nav_w = max(dp(32), (nav_end - nav_start) / #nav)
@@ -7224,10 +9686,18 @@ function Hub:build_book_collection()
     local keys, records, genres = self:bcBuildRecords()
     local filtered = self:bcFilteredRecords(keys, records, genres)
     self._rq_home_filtered = filtered
-    if bc.home_style == "carousel" then
+    if bc.home_style == "focus" then
+        return self:build_book_collection_focus(keys, records, genres, filtered)
+    elseif bc.home_style == "carousel" then
         return self:build_book_collection_beta(keys, records, genres, filtered)
     elseif bc.home_style == "gallery" then
         return self:build_book_collection_gallery(keys, records, genres, filtered)
+    elseif bc.home_style == "tree" then
+        return self:build_book_collection_tree(keys, records, genres, filtered)
+    elseif bc.home_style == "showcase" then
+        return self:build_book_collection_showcase(keys, records, genres, filtered)
+    elseif bc.home_style == "bookshelf" then
+        return self:build_book_collection_bookshelf(keys, records, genres, filtered)
     end
     local selected_in_filter = false
     for _, candidate in ipairs(filtered) do
@@ -7536,10 +10006,9 @@ function Hub:build_book_collection()
     end)
     local toolbar_x = center_x + side_toggle_w + dp(5)
     local toolbar_w = center_w - side_toggle_w - dp(5)
-    local sort_w, view_w, carousel_w, gallery_w = dp(42), portrait and dp(70) or dp(80), dp(34), dp(34)
-    -- Reserve width for all four layout/sort controls so the Gallery button
-    -- never overlaps the search field on compact portrait displays.
-    local search_w = max(dp(64), toolbar_w - sort_w - view_w - carousel_w - gallery_w - dp(26))
+    local sort_w, style_w = dp(42), dp(38)
+    -- One palette opens the shared list of all Home styles (including Tree).
+    local search_w = max(dp(64), toolbar_w - sort_w - style_w - dp(16))
     self:frame(toolbar_x, ctl_y, search_w, ctl_h, dp(8), 1, "w", "m")
     self:icon(toolbar_x + dp(8), ctl_y + dp(8), dp(18), "book")
     self:text(toolbar_x + dp(38), ctl_y, (self.bc_search and self.bc_search ~= "") and self.bc_search or self:bcText("Search books...", "Tìm sách..."), 14,
@@ -7549,24 +10018,11 @@ function Hub:build_book_collection()
     local sort_x = toolbar_x + search_w + dp(6)
     self:button(sort_x, ctl_y, sort_w, ctl_h, "⇅",
         function() self:bcPopup("sort") end, { size = 19 })
-    local view_x = sort_x + sort_w + dp(5)
-    self:button(view_x, ctl_y, view_w / 2 - dp(1), ctl_h, "", function()
-        bc.view_mode = "grid"; self:refresh("ui")
-    end, { style = bc.view_mode == "grid" and "solid" or "outline", icon = "pack_settings_view_grid_outline", icon_size = dp(20) })
-    self:button(view_x + view_w / 2 + dp(1), ctl_y, view_w / 2 - dp(1), ctl_h, "", function()
-        bc.view_mode = "list"; self:refresh("ui")
-    end, { style = bc.view_mode == "list" and "solid" or "outline", icon = "pack_settings_view_list_outline", icon_size = dp(20) })
-    local carousel_x = view_x + view_w + dp(5)
-    self:round(carousel_x, ctl_y, carousel_w, ctl_h, dp(8), "w")
-    self:frame(carousel_x, ctl_y, carousel_w, ctl_h, dp(8), 1, "w", "m")
-    self:icon(carousel_x + dp(8), ctl_y + dp(8), dp(18), "carousel")
-    self:hit(carousel_x, ctl_y, carousel_w, ctl_h, function() self:bcSetHomeStyle("carousel") end)
-    local gallery_x = carousel_x + carousel_w + dp(5)
-    self:round(gallery_x, ctl_y, gallery_w, ctl_h, dp(8), "w")
-    self:frame(gallery_x, ctl_y, gallery_w, ctl_h, dp(8), 1, "w", "m")
-    self:icon(gallery_x + dp(8), ctl_y + dp(8), dp(18), "pack_library_shelves")
-    self:hit(gallery_x, ctl_y, gallery_w, ctl_h, function() self:bcSetHomeStyle("gallery") end)
-    guide_targets.layouts = { x = sort_x, y = ctl_y, w = gallery_x + gallery_w - sort_x, h = ctl_h }
+    local style_x = sort_x + sort_w + dp(5)
+    self:button(style_x, ctl_y, style_w, ctl_h, "", function()
+        self:bcPopup("home_style")
+    end, { style = "outline", icon = "pack_settings_palette", icon_size = dp(20) })
+    guide_targets.layouts = { x = sort_x, y = ctl_y, w = sort_w + dp(5) + style_w, h = ctl_h }
 
     local content_y = ctl_y + ctl_h + dp(4)
     local content_h = body_y + body_h - content_y - dp(34)
@@ -9325,24 +11781,28 @@ function Hub:build_book_detail()
     end
 
     local gap = dp(10)
-    local col_w = (self.W - 2 * M - gap) / 2
-    local left_x, right_x = M, M + col_w + gap
-    local right_w = col_w
-    self:frame(left_x, top, col_w, available_h, dp(10), 1, "w", "m")
+    local content_w = self.W - 2 * M - gap
+    -- Give the cover column a little more room without shrinking the native
+    -- status/action column so far that KOReader controls become cramped.
+    local left_w = content_w * 0.53
+    local right_w = content_w - left_w
+    local col_w = left_w
+    local left_x, right_x = M, M + left_w + gap
+    self:frame(left_x, top, left_w, available_h, dp(10), 1, "w", "m")
     self:frame(right_x, top, right_w, available_h, dp(10), 1, "w", "m")
 
-    -- LEFT: enlarged cover; title and author sit directly below the cover,
-    -- followed by the primary Open/Resume button.
-    local cover_pad = dp(7)
+    -- LEFT: a slightly larger physical-looking cover; title and author sit
+    -- directly below it, followed by the primary Open/Resume button.
+    local cover_pad = dp(4)
     local cover_w = col_w - 2 * cover_pad
     local open_h = dp(42)
     local open_y = top + available_h - open_h - dp(8)
     local cover_y = top + dp(7)
-    local text_block_h = dp(66)
-    local max_cover_h = open_y - cover_y - text_block_h - dp(8)
+    local text_block_h = dp(60)
+    local max_cover_h = open_y - cover_y - text_block_h - dp(7)
     local cover_h = max(dp(95), min(cover_w * 1.48, max_cover_h))
     local cover_x = left_x + (col_w - cover_w) / 2
-    local has_cover = self:bcAddCover(record.book_key, cover_x, cover_y, cover_w, cover_h)
+    local has_cover = self:bcAddBookCover3D(record.book_key, cover_x, cover_y, cover_w, cover_h)
     self:hit(cover_x, cover_y, cover_w, cover_h, function() self:bcOpenBook(record.book_key) end)
     if not has_cover then
         self:text(cover_x, cover_y + cover_h - dp(22),
@@ -10671,6 +13131,8 @@ function Hub:build_calendar()
         passport_days = passport_metrics.daily_history or {}
     end
     local lang = self:lang()
+    local calendar_data = I18N.calendarData(lang)
+    local event_names = calendar_data.event_names or {}
     self:header(self:t("calendar_title"), true)
     local cw = W - 2 * M
     local y = self.hh + M
@@ -10717,6 +13179,8 @@ function Hub:build_calendar()
     local weekdays = I18N.calendarWeekdays(lang)
     local cell_gap = dp(4)
     local cell_w = math.floor((cw - 6 * cell_gap) / 7)
+    -- Keep the original compact grid height; the second line in each cell
+    -- shows the Vietnamese lunar day/month without displacing the heatmap.
     local cell_h = dp(38)
     for col = 0, 6 do
         self:text(M + col * (cell_w + cell_gap), y, weekdays[col + 1], 12,
@@ -10748,6 +13212,7 @@ function Hub:build_calendar()
     self.calendar_selected = selected
 
     local goal_default = tonumber(st.cfg.goal) or 20
+    local events_by_date = {}
     for day = 1, days_in_month do
         local slot = first_wday + day - 1
         local row, col = math.floor(slot / 7), slot % 7
@@ -10767,6 +13232,21 @@ function Hub:build_calendar()
             end
         end
 
+        local lunar = VNCalendar.lunarDate(day, month, year)
+        local next_day, next_month, next_year = day + 1, month, year
+        if next_day > days_in_month then
+            next_day = 1
+            next_month = month + 1
+            if next_month > 12 then next_month, next_year = 1, year + 1 end
+        end
+        local next_lunar = VNCalendar.lunarDate(next_day, next_month, next_year)
+        local events = VNCalendar.eventsForDate(year, month, day, lunar, next_lunar)
+        events_by_date[key] = { lunar = lunar, events = events }
+        local has_holiday, has_festival = false, false
+        for _, event in ipairs(events) do
+            if event.kind == "holiday" then has_holiday = true else has_festival = true end
+        end
+
         local cell_fill = "w"
         if pages <= 0 then
             self:frame(x, cy, cell_w, cell_h, dp(7), 1, "w", "m")
@@ -10777,17 +13257,32 @@ function Hub:build_calendar()
             elseif pages >= goal * 0.30 then cell_fill = "m" end
             self:round(x, cy, cell_w, cell_h, dp(7), cell_fill)
         end
-        -- Draw the selection/today outline BEFORE the numeral. Repaint its
-        -- center with the original heatmap tone so selection never turns the
-        -- digit white-on-white or hides it under an opaque frame fill.
+        -- Draw the selection/today outline BEFORE the numerals. Repaint its
+        -- center with the original heatmap tone so the two date lines stay clear.
         if key == selected or key == today_key then
             self:round(x - dp(1), cy - dp(1), cell_w + dp(2), cell_h + dp(2), dp(8), "k")
             self:round(x + dp(2), cy + dp(2), cell_w - dp(4), cell_h - dp(4), dp(5), cell_fill)
         end
         local text_color = (cell_fill == "k" or cell_fill == "d") and "w" or "k"
-        self:text(x, cy, tostring(day), 14,
+        self:text(x, cy + dp(2), tostring(day), 14,
             { bold = key == today_key or key == selected, align = "center",
-              boxw = cell_w, boxh = cell_h, c = text_color })
+              boxw = cell_w, boxh = dp(17), c = text_color })
+        if lunar then
+            local lunar_label = tostring(lunar.day) .. "/" .. tostring(lunar.month)
+            if lunar.leap then lunar_label = lunar_label .. "*" end
+            self:text(x, cy + dp(22), lunar_label, 9,
+                { align = "center", boxw = cell_w, boxh = dp(13), c = text_color })
+        end
+        -- A black dot marks an official public holiday; a grey dot marks a
+        -- cultural festival/observance. All event names are shown on selection.
+        if has_holiday or has_festival then
+            local marker_color = (cell_fill == "k" or cell_fill == "d") and "w" or "k"
+            if has_holiday then
+                self:circle(x + cell_w - dp(5), cy + dp(5), dp(2), marker_color)
+            else
+                self:circle(x + cell_w - dp(5), cy + dp(5), dp(2), marker_color == "k" and "d" or "w")
+            end
+        end
         local selected_date = key
         self:hit(x, cy, cell_w, cell_h, function()
             self.calendar_selected = selected_date
@@ -10801,8 +13296,42 @@ function Hub:build_calendar()
         self:round(M + (i - 1) * dp(15), y + dp(3), dp(10), dp(10), dp(2), color)
     end
     self:text(M + dp(64), y, self:t("calendar_legend"), 11,
-        { c = "d", maxw = cw - dp(64) })
+        { c = "d", maxw = cw * 0.40 })
+    self:circle(M + cw * 0.62, y + dp(8), dp(3), "k")
+    self:text(M + cw * 0.62 + dp(7), y, calendar_data.holiday, 10,
+        { c = "d", maxw = cw * 0.12 })
+    self:circle(M + cw * 0.80, y + dp(8), dp(3), "d")
+    self:text(M + cw * 0.80 + dp(7), y, calendar_data.festival, 10,
+        { c = "d", maxw = cw * 0.16 })
     y = y + dp(22)
+
+    -- Solar ISO keys remain the only keys used for persisted reading data.
+    -- The lunar date and event layer is calculated offline and is display-only.
+    local selected_info = events_by_date[selected]
+    if not selected_info then
+        local selected_day = tonumber(selected:sub(9, 10)) or 1
+        local next_day, next_month, next_year = selected_day + 1, month, year
+        if next_day > days_in_month then
+            next_day = 1
+            next_month = month + 1
+            if next_month > 12 then next_month, next_year = 1, year + 1 end
+        end
+        local lunar = VNCalendar.lunarDate(selected_day, month, year)
+        local next_lunar = VNCalendar.lunarDate(next_day, next_month, next_year)
+        selected_info = {
+            lunar = lunar,
+            events = VNCalendar.eventsForDate(year, month, selected_day, lunar, next_lunar),
+        }
+    end
+    local selected_lunar = selected_info.lunar
+    local selected_event_labels = {}
+    for _, event in ipairs(selected_info.events or {}) do
+        local category = event.kind == "holiday" and calendar_data.holiday
+            or (event.kind == "festival" and calendar_data.festival or calendar_data.observance)
+        local name = event_names[event.key] or event.key
+        selected_event_labels[#selected_event_labels + 1] = category .. ": " .. name
+    end
+    local event_summary = Core.shorten(table.concat(selected_event_labels, " · "), 54)
 
     -- Resolve the selected day's aggregate. Older versions did not save daily
     -- buckets; only the current legacy counter can be displayed as a fallback.
@@ -10835,11 +13364,21 @@ function Hub:build_calendar()
         and (done and self:bcText("Daily goal reached", "Đã đạt mục tiêu ngày")
             or self:bcText("Daily reading progress", "Tiến độ đọc trong ngày"))
         or (done and self:t("calendar_goal_done") or self:t("calendar_goal_progress", pages, goal))
-    self:text(M + dp(12), y + dp(8), title, 16, { bold = true, maxw = cw * 0.48 })
-    self:text(M + dp(12), y + dp(8), status, 13,
+    self:text(M + dp(12), y + dp(7), title, 16, { bold = true, maxw = cw * 0.48 })
+    self:text(M + dp(12), y + dp(7), status, 13,
         { align = "right", boxw = cw - dp(24), c = done and "k" or "d", maxw = cw * 0.46 })
 
-    local metric_y = y + dp(34)
+    local lunar_summary = selected_lunar and (calendar_data.lunar .. " "
+        .. tostring(selected_lunar.day) .. "/" .. tostring(selected_lunar.month)
+        .. (selected_lunar.leap and (" (" .. calendar_data.leap .. ")") or "")) or ""
+    self:text(M + dp(12), y + dp(27), lunar_summary, 10,
+        { c = "d", maxw = cw * 0.27 })
+    if event_summary ~= "" then
+        self:text(M + dp(12) + cw * 0.28, y + dp(27), event_summary, 10,
+            { c = "d", align = "right", boxw = cw * 0.68, maxw = cw * 0.68 })
+    end
+
+    local metric_y = y + dp(43)
     local metric_w = (cw - dp(24)) / (passport_mode and 2 or 3)
     local metrics
     if passport_mode then

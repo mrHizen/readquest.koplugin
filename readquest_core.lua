@@ -6,7 +6,7 @@ local I18N = require("readquest_i18n")
 
 local Core = {}
 
-Core.VERSION = "3.6.11"
+Core.VERSION = "3.6.37"
 Core.BASE_EXP = 10
 Core.ACH_EXP = 150
 Core.BOSS_END_RATIO = 0.97
